@@ -109,7 +109,7 @@ main{position:relative;z-index:1}
 .sheet .name b{display:block;text-wrap:balance;font-size:1.0625rem;line-height:1.7}
 .job article,.job>div>p{color:var(--dim);font-size:.8125rem}
 .person h1{font-family:'Gothic A1',sans-serif;font-weight:600;font-size:2.25rem;letter-spacing:-.02em;margin-top:.3rem}
-.reel{margin-top:1.6rem}
+.reel{margin-top:1.6rem}.say{text-wrap:balance}
 .reel canvas{display:block;width:min(56vw,16rem);height:auto;margin:1rem auto;border:1px solid var(--dim)}
 .find h1{text-align:center;margin-bottom:3.5rem}
 .find form,.answer,.find noscript{display:block;padding:0 1.75rem}
