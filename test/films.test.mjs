@@ -55,9 +55,12 @@ test('마지막 대사: 화면 안내는 버리고, 하나를 고르는 말을 �
 });
 
 test('첫 화면은 하나를 골라 말한 대답이 먼저입니다', () => {
-  const film = (slug, line) => toFilm(result(slug, { a: [N(slug + 'x'), N(slug + 'y'), N(slug + 'z'), 'https://namu.wiki/w/' + slug, 'https://cafe.naver.com/a/' + slug] }, { categories: ['places-' + slug], text: { a: line }, entities: [{ name: '발리', rank: 1 }] }));
+  const film = (slug, line, name = '발리') => toFilm(result(slug, { a: [N(slug + 'x'), N(slug + 'y'), N(slug + 'z'), 'https://namu.wiki/w/' + slug, 'https://cafe.naver.com/a/' + slug] }, { categories: ['places-' + slug], text: { a: line }, entities: [{ name, rank: 1 }] }));
   const got = pick([film('a', '발리는 해변과 숲을 함께 볼 수 있어 오래 머물기 좋아요.'), film('b', '딱 하나만 고르라면 발리라고 할게요.')]);
   assert.equal(got.first.slug, 'b'); assert.match(got.first.why, /하나를 골라/);
+  const cinema = pick([film('b', '딱 하나만 고르라면 발리라고 할게요.'), { ...film('c', '한 편만 고르라면 《대부》(1972)요.', '대부'), question: '역대 최고의 영화는?' }]);
+  assert.equal(cinema.first.slug, 'c', '영화를 물은 대답이 있으면 그것이 가장 먼저입니다'); assert.match(cinema.first.why, /영화/);
+  assert.equal(pick([film('b', '딱 하나만 고르라면 발리라고 할게요.'), { ...film('c', '대부는 여러 평론가가 좋아하는 작품이에요.', '대부'), question: '역대 최고의 영화는?' }]).first.slug, 'b', '하나를 고르지 않았으면 앞세우지 않습니다');
 });
 
 test('가장 많은 AI가 말한 이름을 고릅니다', () => {
