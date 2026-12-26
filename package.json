@@ -1,0 +1,20 @@
+{
+  "name": "mandeun-saramdeul",
+  "version": "1.0.0",
+  "description": "AI의 대답이 끝나면, 그 말을 먼저 쓴 사람들의 이름이 영화의 끝처럼 올라갑니다",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "week": "node src/week.mjs",
+    "build": "node src/build.mjs",
+    "start": "node src/serve.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-wasm": "2.6.2"
+  }
+}
