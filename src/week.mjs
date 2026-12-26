@@ -17,7 +17,9 @@ export function deal(lists) {
 }
 
 export async function readWeek({ client, data, names, perWeek = 1800, max = 300, lookups = 600, log = console.log }) {
-  const [week] = await client.weeks();
+  const weeks = await client.weeks().catch(e => { if (!(e instanceof QuotaSpent)) throw e; log(e.message); });
+  if (!weeks) return { week: null, changed: false };
+  const [week] = weeks;
   if (!week) { log('측정이 끝난 주가 없습니다'); return { week: null, changed: false }; }
 
   let got = { saved: 0, left: 0 };

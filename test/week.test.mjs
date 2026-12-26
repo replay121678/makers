@@ -12,6 +12,13 @@ import { many } from './many.mjs';
 
 test('카테고리를 돌아가며 늘어놓습니다', () => assert.deepEqual(deal([['a', 'b', 'c'], ['d'], ['e', 'a']]), ['a', 'd', 'e', 'b', 'c']));
 
+test('오늘 몫을 다 썼으면 아무것도 바꾸지 않고 조용히 마칩니다', async t => {
+  const data = await mkdtemp(join(tmpdir(), 'credits-')); t.after(() => rm(data, { recursive: true }));
+  const fetch = async () => assert.fail('몫이 없는데 물었습니다'), meter = new Meter({ file: join(data, 'quota.json'), perDay: 0 });
+  const got = await readWeek({ client: createClient({ key: 'k', dir: data, fetch, meter }), data, log() {} });
+  assert.equal(got.changed, false);
+});
+
 test('새 주를 이틀에 나눠 받고, 그 자료로 화면을 만듭니다', async t => {
   const data = await mkdtemp(join(tmpdir(), 'credits-')); t.after(() => rm(data, { recursive: true }));
   const results = many(['2026-12-20']).weeks[0].results, tops = ['products', 'services', 'places', 'houseplants'], opened = [];
