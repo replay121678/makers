@@ -1,5 +1,5 @@
 // 화면의 HTML을 만듭니다. 자료는 모두 esc를 거칩니다.
-import { colors, portrait, portraits, arrange, cast, PAPER, AWARDS } from '../site/art.js';
+import { colors, portrait, portraits, arrange, cast, PAPER, AWARDS, FACTS, SEARCH, OPEN } from '../site/art.js';
 import { FOLK } from '../site/folk.js';
 import { sentence, sentencesOf, worksOf, winnerOf } from './drawing.mjs';
 import { JOBS, jobOf } from './people.mjs';
@@ -59,6 +59,9 @@ const test = site => site.test ? '<span class="test">시험 자료</span>' : '';
 const top = site => `<header class="mast">${test(site)}<a class="brand" href="/">만든 사람들</a></header>`;
 const old = (year, week) => year && Number(week.slice(0, 4)) - year >= 4;
 const aboutWork = (w, week) => w.year ? (old(w.year, week) ? `${w.year}년에 쓴 글` : `${w.year}년`) : '';
+// 한 사람이 화면 가득 하나를 들어 올립니다. 든 글의 폭을 어림해 글자 크기를 정합니다.
+const span = text => [...text].reduce((n, ch) => n + (/[가-힣]/.test(ch) ? .96 : /\s/.test(ch) ? .3 : /[A-Zmw]/.test(ch) ? .9 : .6), 0).toFixed(2);
+const giant = (held, seed, words, text = '', gone = false) => `<section class="giant"${text ? ` style="--n:${span(text)}"` : ''}><div class="held">${held}</div>${portrait(seed, gone)}<div class="words">${words}</div></section>`;
 const quoted = t => t ? `「${esc(t)}」` : '';
 
 function who(p, week, more) {
@@ -83,14 +86,13 @@ export function filmBody(site, film, { next, others = new Map(), home = false, f
 <div class="controls">
 <div class="guide"><div class="intro">
 <p class="what">AI가 읽고 대답한 글을 누가 썼는지 보여 줍니다</p>
-<form action="/find/"><input name="q" aria-label="블로그나 채널의 주소" placeholder="blog.naver.com/아이디" inputmode="url" autocapitalize="off" spellcheck="false"><button type="submit">내 글 찾기</button></form>
 ${home && fact ? `<a class="discovery" href="/found/">${esc(fact.headline)}</a>` : ''}
 </div><div class="hint">한 사람을 눌러 빼 보세요${held.size ? `<button type="button" class="self">제 이름을 받친 ${pieces(held.size, '곳')} 빼기</button>` : ''}</div></div>
 <div class="card" aria-hidden="true"><button class="back" hidden>모두 돌려놓기</button><div class="detail" role="status"><b></b>의 글을 뺐습니다<span class="count"></span><span class="article"></span></div>
 <div class="links"><a class="original" target="_blank" rel="noopener">원글 열기</a><a class="other">이 사람의 다른 대답</a></div></div></div>
 <blockquote>${esc(sentence(film))}</blockquote>
 <div class="stage"></div>
-<footer class="foot">${out(questionPage(film), `<span>${esc(by)}의 대답, ${shortDay(film.week)} 측정, <i>${SOURCE}</i></span>`)}<nav><a href="/find/">내 이름 찾기</a><a href="#names">이름 모두 보기</a><a href="${filmPath(next || film)}" id="next">다음 대답</a></nav></footer>
+<footer class="foot">${out(questionPage(film), `<span>${esc(by)}의 대답, ${shortDay(film.week)} 측정, <i>${SOURCE}</i></span>`)}<nav><form action="/find/"><input name="q" aria-label="블로그나 채널의 주소" placeholder="blog.naver.com/아이디" inputmode="url" autocapitalize="off" spellcheck="false"><button type="submit">내 글 찾기</button></form><a href="#names">이름 모두 보기</a><a href="${filmPath(next || film)}" id="next">다음 대답</a></nav></footer>
 <script type="application/json" id="film">${json(works)}</script>
 </section>
 <div class="roll sheet" id="names" tabindex="-1">
@@ -167,18 +169,16 @@ ${p.weeks.map(w => `<section class="part"><h2>${longDay(w.week)} 주</h2>${w.fil
 export function findPage(site, empty = []) {
   const next = nextOpen(site.week);
   const body = `${top(site)}
-<main class="sheet find">
-<h1>내 이름도 있을까</h1>
-<form id="find" action="/find/" data-week="${site.week}" data-shards="${site.shards}"><label for="who">블로그나 채널의 주소</label>
-<div class="field"><input id="who" name="q" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="blog.naver.com/아이디"><button type="submit">찾기</button></div>
+<main class="find">
+<form id="find" action="/find/" data-week="${site.week}" data-shards="${site.shards}"><section class="giant"><div class="held"><div class="field"><input id="who" name="q" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="blog.naver.com/아이디"><button type="submit">찾기</button></div></div>
 <div class="holder">${portrait('찾기')}</div>
-<p>아이디만 넣어도 됩니다</p></form>
-<div class="answer" role="status"></div>
+<div class="words"><h1>내 이름도 있을까</h1><p><label for="who">블로그나 채널의 주소</label>를 넣어 주세요. 아이디만 넣어도 됩니다</p></div></section></form>
+<div class="sheet"><div class="answer" role="status"></div>
 <p class="from">${out(HOME, measured(site.week), 'line')}</p>
 <noscript><p>자바스크립트가 꺼져 있습니다. 첫 화면의 주소 뒤에 p/naver/아이디/ 나 p/tistory/아이디/ 를 붙이면 그 사람의 화면이 바로 열립니다. 유튜브는 p/youtube/@채널아이디/ 입니다.</p></noscript>
 <template id="none"><p class="lead">${shortDay(site.week)} 명단에는 없습니다</p><p class="soon">다음 명단은 ${shortDay(next)} ${weekday(next)}에 올라옵니다</p>${calendar(site.week)}${suggestions(empty)}<p class="links"><a href="/q/">이번 주의 모든 대답</a></p></template>
-</main>`;
-  return page(site, { title: '내 이름도 있을까: 블로그 주소로 찾기', desc: `네이버 블로그, 티스토리, 유튜브의 주소를 넣으면 ${longDay(site.week)} 주 AI의 대답에 이름이 올랐는지 알려 드립니다. 출처 GenRank.com`, path: '/find/', body, cls: 'at-sheet', here: 'find', scripts: ['find'] });
+</div></main>`;
+  return page(site, { title: '내 이름도 있을까: 블로그 주소로 찾기', desc: `네이버 블로그, 티스토리, 유튜브의 주소를 넣으면 ${longDay(site.week)} 주 AI의 대답에 이름이 올랐는지 알려 드립니다. 출처 GenRank.com`, path: '/find/', body, palette: SEARCH, cls: 'at-sheet', here: 'find', scripts: ['find'] });
 }
 
 export function awardsPage(site, a, { weeks, hasPerson, og }) {
@@ -191,14 +191,16 @@ export function awardsPage(site, a, { weeks, hasPerson, og }) {
   };
   const mute = a.silent.filter(s => s.silent).sort((x, y) => y.silent / y.answers - x.silent / x.answers), told = a.silent.filter(s => !s.silent).map(s => s.ai);
   const stood = portraits(a.list.map(x => ({ name: winnerOf(x)?.name || x.name, empty: !x.winners.length })));
+  const best = a.list.find(x => x.winners.length) || a.list[0];
   const body = `${top(site)}
-<main class="sheet awards" data-works="${a.works}">
-<header><p>${longDay(a.week)} 측정</p><h1>시상식</h1><p class="lead">대답 ${pieces(a.films)}에 이름이 오른 글 ${pieces(a.works)}에서 골랐습니다</p></header>
+<main class="awards" data-works="${a.works}">
+${giant(`<p>${esc(best.name)}</p>`, winnerOf(best)?.name || best.name, `<h1>시상식</h1>${winnerOf(best) ? `<p class="title">${esc(winnerOf(best).name)}</p><p>${esc(best.winners[0].because)}</p>` : ''}<p>${out(HOME, measured(a.week), 'line')}</p>`, best.name)}
+<div class="sheet"><header><p>${longDay(a.week)} 측정</p><p class="lead">대답 ${pieces(a.films)}에 이름이 오른 글 ${pieces(a.works)}에서 골랐습니다</p></header>
 <div class="prizes">${a.list.map((x, i) => `<section class="prize"><h2>${esc(x.name)}</h2>${stood[i]}<div>${x.winners.length ? x.winners.map(w => winner(w, x.kind)).join('') : `<p class="empty">${esc(x.none)}</p>`}<p class="how">${esc(x.how)}</p></div></section>`).join('\n')}
 <section class="prize"><h2>이름 없는 대답</h2>${portrait('이름 없는 대답', true)}<div><p class="because">출처를 하나도 밝히지 않은 대답입니다</p>${mute.length ? `<ul class="silent">${mute.map(s => `<li><b>${esc(s.ai)}</b><span>대답 ${pieces(s.answers)} 가운데 ${pieces(s.silent)}${s.answers >= 10 ? `, ${Math.max(1, Math.round(s.silent / s.answers * 100))}%` : ''}</span></li>`).join('')}</ul>` : ''}${told.length ? `<p class="told">${esc(josa(together(told), '은', '는'))} 모든 대답에 출처를 밝혔습니다</p>` : ''}<p class="how">AI마다 답한 질문을 세고, 인용 주소가 하나도 없는 답을 세었습니다</p></div></section></div>
 <section class="part facts"><h2>이 주의 사실</h2>${a.facts.map(f => `<p class="fact">${esc(f.text)}</p><p class="how">${esc(f.how.replace(/을 실린 곳마다 센 것$/, '을 실린 곳마다 세었습니다').replace(' ÷ ', '을 ') + (f.how.includes('÷') ? '으로 나눴습니다' : ''))}</p>`).join('')}<p><a href="/found/">찾은 것 모두 보기</a></p></section>
 <section class="part last"><p>${out(HOME, measured(a.week), 'line')}</p><p class="links">${weeks.filter(w => w !== a.week).slice(0, 8).map(w => `<a href="/awards/${w}/">${shortDay(w)} 시상식</a>`).join('')}<a href="/q/">모든 대답</a><a href="/about/">안내</a></p></section>
-</main>`;
+</div></main>`;
   const won = a.list.find(x => x.winners.length);
   return page(site, { title: `${longDay(a.week)} 주 시상식: AI가 가장 많이 읽은 글`, desc: `${won ? `${won.name}은 ${(won.kind === 'people' ? won.winners[0].item : won.winners[0].item.who).name}, ${won.winners[0].because}. ` : ''}${a.facts[1].text} 출처 GenRank.com`, path: `/awards/${a.week}/`, og, body, palette: AWARDS, cls: 'at-sheet' });
 }
@@ -227,9 +229,12 @@ function proof(site, item, id) {
 
 export function foundPage(site, facts, answers, works) {
   const lead = `받은 대답 ${pieces(answers)}과 AI가 읽은 글 ${josa(pieces(works), '을', '를')} 살펴보았습니다`;
+  const bare = x => (x.name || x.question || '').replace(/\s*\([^)]*\)/g, '') || x.name, first = facts.length ? evidence(facts[0]).map(bare).filter(Boolean) : [];
+  const held = first.find(name => name.length < 11) || first[0] || FOUND;
   const body = `${top(site)}
-<main class="sheet found">
-<header><p>${longDay(site.week)} 측정</p><h1>${FOUND}</h1><p class="lead">${lead}</p></header>
+<main class="found">
+${facts.length ? giant(`<p>${esc(held)}</p>`, held, `<h1>${FOUND}</h1><p class="title">${esc(facts[0].headline)}</p><p>${out(HOME, measured(site.week), 'line')}</p>`, held) : `<header class="sheet"><h1>${FOUND}</h1></header>`}
+<div class="sheet"><header><p>${longDay(site.week)} 측정</p><p class="lead">${lead}</p></header>
 ${facts.length ? facts.map(fact => {
     const items = evidence(fact), self = fact.id === 'selfHeld';
     const ids = cast(items.map(x => x.name || x.question), true).map(k => FOLK.indexOf(k) + 1);
@@ -238,9 +243,9 @@ ${row(ids, ' data-spread')}${self ? `<div class="labels" aria-hidden="true">${it
 <p class="how">${esc(fact.how)}</p>
 <ul class="proof">${items.map(x => proof(site, x, fact.id)).join('')}</ul></section>`;
   }).join('\n') : '<p>이번 주에는 근거를 모아 보여 드릴 만한 사실이 아직 없습니다</p>'}
-<p class="from">${out(HOME, measured(site.week), 'line')}</p></main>`;
+<p class="from">${out(HOME, measured(site.week), 'line')}</p></div></main>`;
   return page(site, { title: `${FOUND} | 만든 사람들`, desc: `${lead}. ${facts[0]?.headline || '질문마다 AI가 밝힌 출처를 살펴봅니다'}. 출처 GenRank.com`,
-    path: '/found/', og: '/og/found.png', body, cls: 'at-sheet', here: 'found', scripts: ['list'] });
+    path: '/found/', og: '/og/found.png', body, palette: FACTS, cls: 'at-sheet', here: 'found', scripts: ['list'] });
 }
 
 export function emptyPage(site, empty) {
@@ -252,16 +257,17 @@ export function emptyPage(site, empty) {
   }
   const lead = `블로그나 채널에 쓴 사람이 없거나 한 사람뿐인 질문입니다. 써 본 것이 있으면 글로 남겨 보세요. 다음 측정은 ${shortDay(nextOpen(site.week))}입니다`;
   const body = `${top(site)}
-<main class="sheet list vacancies">
-<header><p>${longDay(site.week)} 측정</p><h1>${EMPTY}</h1><p class="lead">${lead}</p></header>
+<main class="list vacancies">
+${giant('<p>빈자리</p>', EMPTY, `<h1 class="title">${EMPTY}</h1><p>${out(HOME, measured(site.week), 'line')}</p>`, '빈자리', true)}
+<div class="sheet"><header><p class="lead">${lead}</p></header>
 <div class="branches">${empty.length ? [...groups].map(([c, list]) => `<section class="part" data-category="${esc(c)}">
 <h2>${esc(site.categories[c] || c || '그 밖의 질문')}</h2>
 <ul class="asks">${list.map(f => `<li><a class="name" href="${filmPath(f)}"><b>${esc(f.question)}</b>${miniature(f, true)}</a>
 <div class="links"><span>${f.solo ? '혼자 쓴 글은 한 편입니다' : '혼자 쓴 글이 없습니다'}</span>${copy}</div></li>`).join('')}</ul></section>`).join('\n')
     : '<p>이번 주에는 혼자 쓴 글이 없거나 한 편뿐인 대답이 없습니다</p>'}</div>
-<p class="from">${out(HOME, measured(site.week), 'line')}</p></main>`;
+<p class="from">${out(HOME, measured(site.week), 'line')}</p></div></main>`;
   return page(site, { title: `${EMPTY} | 만든 사람들`, desc: `${lead}. 출처 GenRank.com`,
-    path: '/empty/', og: '/og/empty.png', body, cls: 'at-sheet', here: 'empty', scripts: ['copy', 'list'] });
+    path: '/empty/', og: '/og/empty.png', body, palette: OPEN, cls: 'at-sheet', here: 'empty', scripts: ['copy', 'list'] });
 }
 
 export function listPage(site, { films, category }) {

@@ -17,7 +17,7 @@ function hash(text) {
   for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619);
   return h >>> 0;
 }
-export const PAPER = 6, AWARDS = 5;
+export const PAPER = 6, AWARDS = 5, OPEN = 0, FACTS = 1, SEARCH = 3;
 export function tone(key) {
   const h = hash(key);
   return ((h ^ (h >>> 29)) >>> 0) % colors.length;

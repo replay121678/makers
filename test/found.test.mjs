@@ -118,7 +118,7 @@ test('찾은 것과 빈자리에서 시상식과 첫 화면에 고르지 않은 
   const { files, show } = await pages(t, sample(), [], 'svg');
   const home = files.get('/index.html'), found = files.get('/found/index.html'), empty = files.get('/empty/index.html');
   assert.equal(show.seasons[0].films.length, 1);
-  assert.match(home, /<p class="what">[^<]+<\/p>\s*<form action="\/show\/find\/"><input name="q"[^>]*placeholder="blog.naver.com\/아이디"[^>]*><button[^>]*>내 글 찾기/);
+  assert.match(home, /<p class="what">[^<]+<\/p>[\s\S]*<footer class="foot">[\s\S]*<nav><form action="\/show\/find\/"><input name="q"[^>]*placeholder="blog.naver.com\/아이디"[^>]*><button[^>]*>내 글 찾기/);
   assert.ok(home.includes(`href="/show/found/">${show.found[0].headline}</a>`));
   const question = files.get('/q/ask-0/index.html');
   assert.doesNotMatch(question, /class="discovery"/);
@@ -144,7 +144,7 @@ test('찾은 것과 빈자리에서 시상식과 첫 화면에 고르지 않은 
       assert.ok(files.has(`/q/${slug}/index.html`));
     }
   }
-  assert.match(empty, /<h1>받쳐 줄 사람을 기다리는 대답<\/h1>/);
+  assert.match(empty, /<h1 class="title">받쳐 줄 사람을 기다리는 대답<\/h1>/);
   assert.match(empty, /블로그나 채널에 쓴 사람이 없거나 한 사람뿐인 질문입니다. 써 본 것이 있으면 글로 남겨 보세요. 다음 측정은 1월 3일입니다/);
   assert.equal((empty.match(/data-category=/g) || []).length, 4);
   assert.equal((empty.match(/data-open/g) || []).length, 7);
