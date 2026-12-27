@@ -6,7 +6,8 @@ import { cast, arrange, colors, paletteOrder } from '../site/art.js';
 import { drop, positions, stage, stack, wrap } from '../site/layout.js';
 import { timing } from '../site/reel.js';
 import { loadFixture, plan, reelOf } from '../src/build.mjs';
-import { filmBody, listPage, personPage } from '../src/html.mjs';
+import { awardsPage, filmBody, findPage, listPage, personPage } from '../src/html.mjs';
+import { awards } from '../src/awards.mjs';
 import { worksOf, sentencesOf } from '../src/drawing.mjs';
 import { filmCard, personCard } from '../src/og.mjs';
 import { many } from './many.mjs';
@@ -224,4 +225,12 @@ test('사람 경로를 제외한 site의 자바스크립트가 압축 전 40KB �
   let bytes = 0;
   for (const file of files) bytes += (await stat('site/'+file)).size;
   assert.ok(bytes<=40000,bytes+' bytes');
+});
+
+test('자료가 나오는 모든 화면에 측정한 날과 GenRank의 그 페이지로 가는 링크가 있습니다', async () => {
+  const { films } = plan(await loadFixture()), list = [...films.values()], [, month, day] = site.week.split('-').map(Number), when = `${month}월 ${day}일 측정, 출처: GenRank.com`;
+  const all = listPage(site, { films: list }), c = list[0].categories[0], one = listPage(site, { films: list.filter(f => f.categories[0] === c), category: c });
+  const prizes = awardsPage(site, awards(list), { weeks: [site.week], hasPerson: () => false, og: '/og/x.png' });
+  for (const h of [all, one, prizes, findPage(site)]) assert.match(h, new RegExp(`<a [^>]*href="https://www\\.genrank\\.com[^"]*"[^>]*>${when}</a>`));
+  for (const x of new Set(list.map(f => f.categories[0]))) assert.ok(all.includes(`href="https://www.genrank.com/ko-kr/c/${encodeURIComponent(x)}"`), x);
 });

@@ -12,6 +12,7 @@ const out = (href, inner, cls = '') => `<a${cls && ` class="${cls}"`} href="${es
 
 // 주최 측은 링크만으로는 출처로 치지 않습니다. 사람이 보는 글로 이 말을 그대로 적습니다(2026-12-27 메일)
 const SOURCE = '출처: GenRank.com', HOME = 'https://www.genrank.com/ko-kr';
+const measured = week => `${shortDay(week)} 측정, ${SOURCE}`;
 
 export const TAGLINE = 'AI의 대답 한 문장을, AI가 읽은 글을 쓴 사람들이 받치고 있습니다';
 export const filmPath = film => `/q/${encodeURIComponent(film.slug)}/`;
@@ -140,7 +141,7 @@ export function findPage(site) {
 <div class="holder">${portrait('찾기')}</div>
 <p>아이디만 넣어도 됩니다</p></form>
 <div class="answer" role="status"></div>
-<p class="from">${SOURCE}</p>
+<p class="from">${out(HOME, measured(site.week), 'line')}</p>
 <noscript><p>자바스크립트가 꺼져 있습니다. 첫 화면의 주소 뒤에 p/naver/아이디/ 나 p/tistory/아이디/ 를 붙이면 그 사람의 화면이 바로 열립니다. 유튜브는 p/youtube/@채널아이디/ 입니다.</p></noscript>
 <template id="none"><p class="lead">${shortDay(site.week)} 명단에는 없습니다</p><p>다음 명단은 ${shortDay(next)} ${weekday(next)}에 올라옵니다</p><p><a class="line" href="/next.ics" download="만든사람들.ics">${josa(shortDay(next), '을', '를')} 달력에 넣기</a></p><p class="links"><a href="/q/">이번 주의 모든 대답</a></p></template>
 </main>`;
@@ -159,11 +160,11 @@ export function awardsPage(site, a, { weeks, hasPerson, og }) {
   const stood = portraits(a.list.map(x => ({ name: winnerOf(x)?.name || x.name, empty: !x.winners.length })));
   const body = `${top(site)}
 <main class="sheet awards" data-works="${a.works}">
-<header><p>${longDay(a.week)} 주</p><h1>시상식</h1><p class="lead">대답 ${pieces(a.films)}에 이름이 오른 글 ${pieces(a.works)}에서 골랐습니다</p></header>
+<header><p>${longDay(a.week)} 측정</p><h1>시상식</h1><p class="lead">대답 ${pieces(a.films)}에 이름이 오른 글 ${pieces(a.works)}에서 골랐습니다</p></header>
 <div class="prizes">${a.list.map((x, i) => `<section class="prize"><h2>${esc(x.name)}</h2>${stood[i]}<div>${x.winners.length ? x.winners.map(w => winner(w, x.kind)).join('') : `<p class="empty">${esc(x.none)}</p>`}<p class="how">${esc(x.how)}</p></div></section>`).join('\n')}
 <section class="prize"><h2>이름 없는 대답</h2>${portrait('이름 없는 대답', true)}<div><p class="because">출처를 하나도 밝히지 않은 대답입니다</p>${mute.length ? `<ul class="silent">${mute.map(s => `<li><b>${esc(s.ai)}</b><span>대답 ${pieces(s.answers)} 가운데 ${pieces(s.silent)}${s.answers >= 10 ? `, ${Math.max(1, Math.round(s.silent / s.answers * 100))}%` : ''}</span></li>`).join('')}</ul>` : ''}${told.length ? `<p class="told">${esc(josa(together(told), '은', '는'))} 모든 대답에 출처를 밝혔습니다</p>` : ''}<p class="how">AI마다 답한 질문을 세고, 인용 주소가 하나도 없는 답을 세었습니다</p></div></section></div>
 <section class="part facts"><h2>이 주의 사실</h2>${a.facts.map(f => `<p class="fact">${esc(f.text)}</p><p class="how">${esc(f.how.replace(/을 실린 곳마다 센 것$/, '을 실린 곳마다 세었습니다').replace(' ÷ ', '을 ') + (f.how.includes('÷') ? '으로 나눴습니다' : ''))}</p>`).join('')}</section>
-<section class="part last"><p>${out(HOME, SOURCE, 'line')}</p><p class="links">${weeks.filter(w => w !== a.week).slice(0, 8).map(w => `<a href="/awards/${w}/">${shortDay(w)} 시상식</a>`).join('')}<a href="/q/">모든 대답</a><a href="/about/">안내</a></p></section>
+<section class="part last"><p>${out(HOME, measured(a.week), 'line')}</p><p class="links">${weeks.filter(w => w !== a.week).slice(0, 8).map(w => `<a href="/awards/${w}/">${shortDay(w)} 시상식</a>`).join('')}<a href="/q/">모든 대답</a><a href="/about/">안내</a></p></section>
 </main>`;
   const won = a.list.find(x => x.winners.length);
   return page(site, { title: `${longDay(a.week)} 주 시상식: AI가 가장 많이 읽은 글`, desc: `${won ? `${won.name}은 ${(won.kind === 'people' ? won.winners[0].item : won.winners[0].item.who).name}, ${won.winners[0].because}. ` : ''}${a.facts[1].text} 출처 GenRank.com`, path: `/awards/${a.week}/`, og, body, palette: AWARDS, cls: 'at-sheet' });
@@ -179,9 +180,9 @@ export function listPage(site, { films, category }) {
   for (const f of films) { const c = f.categories[0] || ''; groups.set(c, [...(groups.get(c) || []), f]); }
   const body = `${top(site)}
 <main class="sheet list">
-<header><p>${longDay(site.week)} 주</p><h1>${name ? esc(name) : '모든 대답'}</h1><p class="lead">${name ? `이 카테고리의 대답 ${pieces(films.length)}입니다` : `대답 ${pieces(films.length)}을 모았습니다`}</p></header>
-${[...groups].map(([c, list]) => `<section class="part">${name ? '' : `<h2><a href="/c/${encodeURIComponent(c)}/">${esc(site.categories[c] || c)}</a></h2>`}<ul class="asks">${list.map(f => `<li><a class="name" href="${filmPath(f)}"><b>${esc(f.question)}</b>${miniature(f)}<span>이름이 오른 글은 ${pieces(f.works)}입니다. ${f.solo ? `그중 ${pieces(f.solo)}은 혼자 쓴 글입니다` : '혼자 쓴 글은 없습니다'}</span></a></li>`).join('')}</ul></section>`).join('\n')}
-<section class="part last"><p>${out(category ? categoryPage(category) : HOME, SOURCE, 'line')}</p><p class="links">${name ? '<a href="/q/">모든 대답</a>' : ''}<a href="/awards/">시상식</a><a href="/about/">안내</a></p></section>
+<header><p>${longDay(site.week)} 측정</p><h1>${name ? esc(name) : '모든 대답'}</h1><p class="lead">${name ? `이 카테고리의 대답 ${pieces(films.length)}입니다` : `대답 ${pieces(films.length)}을 모았습니다`}</p></header>
+${[...groups].map(([c, list]) => `<section class="part">${name ? '' : `<h2><a href="/c/${encodeURIComponent(c)}/">${esc(site.categories[c] || c)}</a>${out(categoryPage(c), 'GenRank.com', 'src')}</h2>`}<ul class="asks">${list.map(f => `<li><a class="name" href="${filmPath(f)}"><b>${esc(f.question)}</b>${miniature(f)}<span>이름이 오른 글은 ${pieces(f.works)}입니다. ${f.solo ? `그중 ${pieces(f.solo)}은 혼자 쓴 글입니다` : '혼자 쓴 글은 없습니다'}</span></a></li>`).join('')}</ul></section>`).join('\n')}
+<section class="part last"><p>${out(category ? categoryPage(category) : HOME, measured(site.week), 'line')}</p><p class="links">${name ? '<a href="/q/">모든 대답</a>' : ''}<a href="/awards/">시상식</a><a href="/about/">안내</a></p></section>
 </main>`;
   return page(site, { title: name ? `${name}: AI의 대답을 만든 사람들` : '모든 대답: 이번 주에 올라온 명단', desc: `${films.slice(0, 3).map(f => `「${f.question}」`).join(' ')} ${longDay(site.week)} 측정. AI가 읽은 글과 쓴 사람의 이름을 올립니다. 출처 GenRank.com`, path: category ? `/c/${encodeURIComponent(category)}/` : '/q/', body, cls: 'at-sheet', scripts: ['list'] });
 }

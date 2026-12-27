@@ -99,6 +99,7 @@ blockquote{margin:5vh var(--side);font-size:clamp(24px,5vw,80px)}
 .lead,.fact{font-size:1.24em}
 .part,.job,.prizes,.then{margin-top:3.2em}
 .part h2{margin-bottom:1em;font-size:1.5em}
+.list .part h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2em 1em}.list h2 .src{font-size:.62em}
 .job{display:grid;grid-template-columns:26% minmax(0,1fr);gap:5%}
 .job h2,.job h3{font-size:1.08em;text-align:right;line-height:1.45;margin-top:.25em}
 .job>*{min-width:0}
