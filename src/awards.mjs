@@ -78,7 +78,7 @@ export function awards(films, { before = null, week = films[0]?.week, all = film
     { text: shared ? `${from} 가운데 둘 이상의 AI가 함께 읽은 글은 ${pieces(shared)}${shared * 4 < read.length ? '뿐' : ''}입니다.` : `${from} 가운데 둘 이상의 AI가 함께 읽은 글은 한 편도 없습니다. AI마다 다른 글을 읽었습니다.`, how: `주소가 같은 글을 하나로 묶은 뒤 두 AI 이상이 인용한 글 ${shared.toLocaleString('ko-KR')}편 ÷ 모든 글 ${read.length.toLocaleString('ko-KR')}편` },
     { text: `가장 많은 글이 나온 곳은 ${toward(place)}, ${pieces(many)}입니다.`, how: `${from}을 실린 곳마다 센 것` },
   ];
-  return { week, films: films.length, works: works.length, people: people.length, list, silent: [...silent.values()], facts };
+  return { week, films: films.length, works: works.length, read: read.length, people: people.length, list, silent: [...silent.values()], facts };
 }
 
 // 열 편 가운데 몇 편. 반올림해서 0이나 10이 되면 그대로 말하지 않습니다.

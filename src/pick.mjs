@@ -2,8 +2,8 @@
 import { CHOICE, peopleOf } from './films.mjs';
 import { jobOf } from './people.mjs';
 import { josa, pieces } from './ko.mjs';
+import { branch } from './found.mjs';
 
-const branch = film => (film.categories[0] || '').split('-')[0];
 export const jobCount = film => film.credits.filter(c => c.job !== '기록').length;
 export const fits = (film, { solo = 3, jobs = 3 } = {}) => film.solo >= solo && jobCount(film) >= jobs;
 

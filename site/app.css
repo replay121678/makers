@@ -16,19 +16,34 @@ h1,.title,.asks b,.then a,.prize h2,blockquote,.stack{font-family:var(--serif);f
 .mast,.top{margin:26px var(--side) 0;font-size:var(--head);line-height:1.45}
 .mast .brand{margin-left:auto}
 .links{flex-wrap:wrap;justify-content:flex-start}
-.bottom{margin:3em auto;padding:0 var(--side);justify-content:center}
+.bottom{margin:3em auto;padding:0 var(--side);text-align:center}
+.bottom .links{justify-content:center}
+.bottom a{white-space:nowrap}
+.stale{margin:1em auto}
 .test,.small,.how,.more,.asks span,.who span,.who p,.works{font-size:.9em}
 
 /* 첫 화면. 빠진 글을 알리는 자리는 처음부터 비워 둡니다. */
 .carry,.alone{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden}
+.carry:not(.ready){height:auto;min-height:100svh;padding:1px 0 8em}
 .top{position:relative;z-index:3;align-items:flex-start}
 .q{font:inherit;max-width:min(34ch,62%);padding-top:8px}
-.hint,.back{position:absolute;right:0;top:44px;display:flex;align-items:center;height:44px}
-.hint{visibility:hidden}
-.ready .hint{visibility:visible}
-.card{position:relative;z-index:3;margin:0 var(--side);width:min(60%,740px);font-size:var(--head);line-height:1.4}
-.card[aria-hidden=true]{visibility:hidden}
-.what{position:absolute;z-index:3;left:var(--side);right:var(--side);font-size:var(--head);line-height:1.4}
+.ask{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 1em}
+.ask .q{max-width:100%}
+.ask .src{font-size:.9em}
+.controls{display:grid;grid-template-columns:minmax(0,1fr);margin:0 var(--side);line-height:1.4;font-size:var(--head)}
+.guide,.card{grid-area:1/1;position:relative;z-index:3;min-width:0}
+.guide{display:flex;justify-content:space-between;gap:0 1em}
+.intro{min-width:0}
+.intro form{display:flex;gap:1em;max-width:26em}
+.intro input{flex:1;min-width:0;border:0;border-bottom:1px solid;background:transparent;padding:0}
+.intro input::placeholder{color:var(--ink);opacity:1}
+.intro button{flex-shrink:0}
+.discovery{font-size:.92em}
+.hint{text-align:right;flex-shrink:0}
+.hint button{display:flex;margin-left:auto}
+.controls [aria-hidden=true],.carry:not(.ready) .hint{visibility:hidden}
+.back{position:absolute;right:0;top:0}
+.card{padding-right:10em}
 .detail{height:4.2em;overflow:auto;scrollbar-width:thin}
 .detail b,.solo .name b,.alone h1{color:var(--one)}
 .article{display:block}
@@ -111,6 +126,13 @@ blockquote{margin:5vh var(--side);font-size:clamp(24px,5vw,80px)}
 .big .name b{font-size:1.75em}
 .big.solo .name b{font-size:clamp(32px,5vw,68px)}
 .works a{padding:.35em 0}
+.writer h3,.answer h3{margin-top:1.5em}
+.writer .works{margin-top:1em}
+.writer .works a{margin-left:.5em}
+.suggestions li{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 1em}
+.find .suggestions li{justify-content:center}
+.copy{flex-shrink:0}
+textarea[readonly]{display:block;font:inherit;color:inherit;background:transparent;border:0;width:100%;height:5em;padding:0}
 .end,.last{padding:2em 0}
 .then a{text-decoration:underline}
 
@@ -134,13 +156,23 @@ blockquote{margin:5vh var(--side);font-size:clamp(24px,5vw,80px)}
 .asks li+li{margin-top:3em}
 .asks .name b{font-size:clamp(28px,4vw,60px);line-height:1.18}
 .asks canvas{display:block;width:100%;height:clamp(55px,9vw,100px);margin:.2em 0 .5em}
+.found .part{margin:5em auto}
+.found h2{font:900 clamp(28px,4.5vw,60px)/1.23 var(--serif);margin-bottom:0;text-wrap:balance;text-align:center}
+.found canvas{display:block;width:100%;height:clamp(94px,15vw,175px)}
+.labels{display:flex;margin-top:.5em;color:var(--one);font-weight:800}
+.labels span{flex:1 1 0;min-width:0;text-align:center;padding:0 .2em}
+.found .how{margin:1.5em 0}
+.proof li+li{margin-top:1em}
+.proof a{display:inline-block;vertical-align:baseline;line-height:1.5;padding:.45em 0}
+.proof .src{font-size:.9em;white-space:nowrap}
+.vacancies .links{gap:0 1em}
 .about .figure,.lost .figure{height:clamp(165px,35vw,380px);float:right;margin:0 0 1em 5%}
 .about .part{clear:both}
 .about .job{margin-top:1em}
 .about .job+p{margin-top:2em}
 .lost{min-height:60vh}
 @media(min-width:901px){
-  .card{width:auto;margin-right:calc(var(--side) + 12em);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1em}
+  .card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1em;align-content:start}
   .detail{height:2.8em}
 }
 @media(max-width:900px){
@@ -152,13 +184,16 @@ blockquote{margin:5vh var(--side);font-size:clamp(24px,5vw,80px)}
   body{--side:20px}
   .carry,.alone{min-height:620px}
   .mast,.top{margin-top:10px}
-  .top{display:grid;grid-template-columns:1fr auto;gap:0 12px}
+  .top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
   .q{max-width:100%;word-break:normal}
-  .hint,.back{grid-column:1/-1;position:static;justify-self:end}
-  .what{transform:translateY(-40px)}
-  .hint{transform:translateY(22px)}
-  .card{width:auto}
+  .controls{font-size:16px}
+  .guide{display:block}
+  .intro form{max-width:none}
+  .hint{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:0 .7em}
+  .card{padding:44px 0 0}
   .card .links{gap:0 1em}
+  .labels span{writing-mode:vertical-rl;text-align:left;display:flex;align-items:center;font-size:.9em}
+  .bottom .links{margin:auto;max-width:17em;gap:0 1.1em}
   .foot{bottom:8px;gap:0}
   .carry .foot{display:block}
   .carry .foot nav{gap:0;justify-content:space-between}

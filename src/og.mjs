@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { esc } from './html.mjs';
+import { EMPTY, FOUND, esc } from './html.mjs';
 import { longDay } from './ko.mjs';
 import { sentence, worksOf, sentencesOf, winnerOf } from './drawing.mjs';
-import { arrange, cast, colors, tone, AWARDS } from '../site/art.js';
+import { arrange, cast, colors, tone, AWARDS, PAPER } from '../site/art.js';
 import { typeset, stack } from '../site/layout.js';
 
 const W = 1200, H = 630;
@@ -72,6 +72,17 @@ export function awardsCard(awards,test) {
   });
   return frame(p,figures.join(''),`${longDay(awards.week)} 주 시상식`,test);
 }
+
+function weekly(site, title, heading, empty) {
+  const p = colors[PAPER], palm = 286;
+  const { lines, size } = typeset(heading,1080,190,measure,false);
+  const type = lines.map((s,i) => text(s,600,palm-size*(.13+1.12*(lines.length-i-1)),size,p.ink,true,true)).join('');
+  const row = cast(Array.from(title),true).map((k,i,all) =>
+    figure(p,k,100+(i+.5)*1000/all.length,palm,248,i%3===0,empty && i%3===0)).join('');
+  return frame(p,type+row,`${longDay(site.week)} 측정, ${title}`,site.test);
+}
+export const foundCard = (site, fact) => weekly(site,FOUND,fact?.headline || FOUND,false);
+export const emptyCard = site => weekly(site,EMPTY,EMPTY,true);
 
 let ready;
 export async function painter({ fonts, dir = 'data/og' }) {

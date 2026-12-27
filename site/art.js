@@ -47,11 +47,20 @@ export function cast(names, alone = names.length === 1) {
   return row;
 }
 
-// 한 사람은 한 글입니다. 혼자 쓴 글과 나머지 글을 각각 많이 읽힌 순으로 뽑아 섞습니다.
+// 제 이름을 받친 곳마다 한 편씩 먼저 고른 뒤 혼자 쓴 글과 나머지 글을 섞습니다.
 export function arrange(works, limit) {
   const byReads = (a,b) => b.reads - a.reads;
-  const own = works.filter(w => w.solo).sort(byReads), other = works.filter(w => !w.solo).sort(byReads);
-  const n = Math.min(works.length, limit), take = Math.min(own.length, Math.max(Math.ceil(n * .55), n - other.length));
+  const seen = new Set(), first = [], more = [];
+  for (const w of works.filter(w => w.self).sort(byReads)) {
+    const key = w.key || w.name;
+    (seen.has(key) ? more : first).push(w);
+    seen.add(key);
+  }
+  const n = Math.min(works.length, limit), held = first.concat(more).slice(0,n);
+  const all = held.concat(works.filter(w => !w.self).sort(byReads));
+  const own = all.filter(w => w.solo), other = all.filter(w => !w.solo);
+  const solo = held.filter(w => w.solo).length;
+  const take = Math.min(own.length, n-held.length+solo, Math.max(solo,Math.ceil(n*.55),n-other.length));
   let a = 0, b = 0;
   const row = Array.from({length:n}, (_,i) => {
     const first = a < take && (b === n-take || a/(i || 1) <= (take-a)/(n-i));
@@ -74,16 +83,23 @@ function figure(k, empty) {
 }
 
 const shapes = new WeakMap();
-export function paint(c, k, x, y, height, palette, solo) {
+export function paint(c, k, x, y, height, palette, solo, empty = false) {
   if (!shapes.has(k)) shapes.set(k,[new Path2D(k.d.slice(0,k.n)),new Path2D(k.d)]);
   const [skin,line] = shapes.get(k);
   c.save();
   c.translate(x, y);
   c.scale(height / 1000, height / 1000);
   c.translate(-k.hand, 0);
-  c.fillStyle = palette.skin;
-  c.fill(skin);
-  c.fillStyle = solo ? palette.one : palette.line;
-  c.fill(line, 'evenodd');
+  if (empty) {
+    c.strokeStyle = palette.one;
+    c.setLineDash([26,20]);
+    c.lineWidth = 9;
+    c.stroke(skin);
+  } else {
+    c.fillStyle = palette.skin;
+    c.fill(skin);
+    c.fillStyle = solo ? palette.one : palette.line;
+    c.fill(line, 'evenodd');
+  }
   c.restore();
 }

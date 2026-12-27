@@ -1,6 +1,6 @@
 import { readInput, shardOf } from './people.js';
 import { portrait } from './art.js';
-import { addDays, nextOpen, shortDay, today } from './ko.js';
+import { isStale, shortDay } from './ko.js';
 
 const form = document.querySelector('#find'), box = form.elements.q, answer = document.querySelector('.answer');
 const el = (tag, text, more = {}) => Object.assign(document.createElement(tag), { textContent: text }, more);
@@ -29,7 +29,7 @@ async function search(text) {
     }
     say(document.querySelector('#none').content.cloneNode(true));
     const week = form.dataset.week;
-    if (today() > addDays(nextOpen(week), 2)) answer.querySelectorAll('p')[1].textContent = `이번 주에는 새로 잰 것이 없습니다. 지금 명단은 ${shortDay(week)}에 측정한 것입니다`;
+    if (isStale(week)) answer.querySelector('.soon').textContent = `이번 주에는 새로 잰 것이 없습니다. 지금 명단은 ${shortDay(week)}에 측정한 것입니다`;
   } catch {
     const again = el('button', '다시 찾기', { type: 'button', className: 'line', onclick: () => search(text) });
     say(el('p', navigator.onLine === false ? '인터넷이 끊겨 찾지 못했습니다' : '이름을 담은 파일을 가져오지 못했습니다', { className: 'lead' }), again);

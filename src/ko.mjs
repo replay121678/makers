@@ -49,3 +49,4 @@ export const weekday = day => '일월화수목금토'[new Date(day + 'T00:00:00Z
 // 12월 20일 주의 크레딧은 다음 일요일인 27일에 올라오고, 그다음 크레딧은 1월 3일입니다.
 export const nextOpen = week => addDays(week, 14);
 export const today = (now = Date.now()) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+export const isStale = (week, day = today()) => day > addDays(nextOpen(week), 2);

@@ -1,6 +1,7 @@
 // GenRank의 질문 하나에 대한 답 묶음을 크레딧 한 편으로 바꿉니다. 부수 효과가 없습니다.
 import { JOBS, jobOf, readUrl, siteOf, splitTitle } from './people.mjs';
 import { yearInUrl, yearOf } from './dates.mjs';
+import { selfNames } from './found.mjs';
 
 const first = p => Math.min(...p.works.map(w => w.year || 9999));
 const OK = r => r.status === 'ok' && r.response_text;
@@ -76,12 +77,36 @@ export function credit(citation, { names = {}, years = {}, pairs = [] } = {}) {
   return c;
 }
 
+// 사실을 셀 때에도 영상에서 알아낸 채널까지 명단과 같은 방법으로 가립니다.
+// 모든 출처가 가려진 답은 출처를 달지 않은 답으로 바꾸지 않습니다.
+export function visibleResults(results, ctx) {
+  if (!ctx.hidden.size) return results;
+  const names = new Set(), sites = [];
+  for (const key of ctx.hidden) {
+    const id = key.slice(key.indexOf('/') + 1);
+    names.add(id);
+    if (ctx.names?.[key]?.name) names.add(ctx.names[key].name.toLowerCase());
+    if (key.startsWith('site/')) sites.push({ url: 'https://' + id });
+  }
+  return results.map(result => ({
+    ...result,
+    responses: result.responses.flatMap(r => {
+      const citations = (r.citations || []).filter(c => !ctx.hidden.has(credit(c, ctx)?.person?.toLowerCase()));
+      if (r.citations?.length && !citations.length) return [];
+      // 출처가 없는 답에도 같은 이름을 꼽았을 수 있습니다.
+      const entities = (r.entities || []).filter(e => !names.has(e.name?.toLowerCase()) &&
+        !names.has(e.slug?.toLowerCase()) && !sites.some(c => selfNames([e], c).length));
+      return [{ ...r, citations, entities }];
+    }),
+  }));
+}
+
 export function toFilm(result, ctx = {}) {
   const { hidden = new Set(), test = false } = ctx;
   const models = new Map((result.models || []).map(m => [m.model_id, m.name]));
   const people = new Map(), works = new Map(), voices = [];
   for (const r of result.responses) {
-    if (!OK(r)) continue;
+    if (r.status !== 'ok') continue;
     const ai = models.get(r.model_id) || r.model_id, cites = r.citations || [], mine = new Set();
     for (const cite of cites) {
       const c = credit(cite, ctx);
@@ -93,6 +118,7 @@ export function toFilm(result, ctx = {}) {
       if (!p) people.set(key, p = { key, person: c.person, place: c.place, id: c.id, job: c.job, name: c.name, where: c.where, ais: [], works: [] });
       let w = works.get(c.work);
       if (!w) { works.set(c.work, w = { work: c.work, url: c.url, title: c.title, year: c.year, ais: [], job: p.job }); p.works.push(w); }
+      if (selfNames(r.entities, cite).length) w.self = true;
       if (!w.title) w.title = c.title;
       for (const list of [w.ais, p.ais]) if (!list.includes(ai)) list.push(ai);
     }

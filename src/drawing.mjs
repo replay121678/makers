@@ -5,7 +5,7 @@ export const sentence = film => film.line?.text || film.question;
 
 export const worksOf = film => peopleOf(film).flatMap(p => p.works.map(w => ({
   name: p.name, solo: !!jobOf(p.job).solo, key: p.person,
-  url: w.url, title: w.title, reads: w.ais.length
+  url: w.url, title: w.title, reads: w.ais.length, ...(w.self && { self: true })
 })));
 
 export function sentencesOf(person) {

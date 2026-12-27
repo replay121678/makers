@@ -1,6 +1,6 @@
 import { arrange, paths } from './art.js';
 import { positions, measureWith, stage } from './layout.js';
-import { addDays, nextOpen, today } from './ko.js';
+import { pieces } from './ko.js';
 
 const $ = (s,p=document) => p.querySelector(s);
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,15 +14,16 @@ const element = (parent, type, cls, text) => {
   return node;
 };
 
-let resize, demo, path = location.pathname;
+let resize, demo, step, path = location.pathname;
 async function mount(first) {
   const box = $('.carry'), scene = $('.stage'), info = $('.card'), back = $('.back');
   const line = $('blockquote').textContent, works = JSON.parse($('#film').textContent);
-  const removed = new Set();
+  const removed = new Set(), guide = $('.guide'), self = $('.self',guide);
   let row, letters, layout;
-  $('.stale').hidden = today() <= addDays(nextOpen($('.film').dataset.week),2);
   resize?.disconnect();
   clearTimeout(demo);
+  clearTimeout(step);
+  if (!works.length) return;
 
   function draw() {
     const standing = [];
@@ -37,7 +38,7 @@ async function mount(first) {
     });
     const w = [...removed].at(-1);
     info.setAttribute('aria-hidden',!w);
-    $('.hint').hidden = $('.what').hidden = !!w;
+    guide.setAttribute('aria-hidden',!!w);
     back.hidden = !w;
     if (!w) return;
     $('b',info).textContent = w.name;
@@ -51,7 +52,25 @@ async function mount(first) {
     other.hidden = !w.key;
     if (w.key) other.href = new URL('p/'+w.key.split('/').map(encodeURIComponent).join('/')+'/',home);
   }
-  back.onclick = () => { removed.clear(); draw(); row[0].button.focus({preventScroll:true}); };
+  const stop = () => {
+    clearTimeout(step);
+    clearTimeout(demo);
+    box.classList.remove('lift');
+  };
+  back.onclick = () => { stop(); removed.clear(); draw(); row[0].button.focus({preventScroll:true}); };
+  if (self) self.onclick = () => {
+    stop();
+    const next = () => {
+      const person = row.find(p => p.work.self && !removed.has(p.work));
+      if (!person || !box.isConnected) return;
+      removed.add(person.work);
+      if (still.matches) row.filter(p => p.work.self).forEach(p => removed.add(p.work));
+      else step = setTimeout(next,350);
+      draw();
+    };
+    next();
+    back.focus({preventScroll:true});
+  };
 
   function lay() {
     const W = box.clientWidth, phone = W < 700, foot = $('.foot');
@@ -87,11 +106,16 @@ async function mount(first) {
       const font = Math.max(least,Math.min(phone ? 16 : 22,room*100/ctx.measureText(work.name).width));
       tag.style.cssText = `top:${tall+pad}px;font-size:${font}px;max-height:${room}px`;
       button.onclick = () => {
+        stop();
         if (!removed.delete(work)) removed.add(work);
         draw();
       };
       return {button,work,tag,x};
     });
+    if (self) {
+      const places = new Set(row.filter(p => p.work.self).map(({work}) => work.key || work.name));
+      self.textContent = `제 이름을 받친 ${pieces(places.size, '곳')} 빼기`;
+    }
     // 세로쓰기에서는 로마자와 한글의 실제 높이가 다를 수 있습니다.
     for (const {tag} of row) {
       tag.style.maxHeight = 'none';
@@ -102,13 +126,13 @@ async function mount(first) {
     for (const w of removed) if (!row.some(p => p.work === w)) removed.delete(w);
     row.find(p => p.work === focused)?.button.focus({preventScroll:true});
     draw();
-    box.classList.add('ready');
   }
 
   const fonts = Promise.all([document.fonts.load('900 60px "Noto Serif KR"',line),
     document.fonts.load('800 20px "Gothic A1"',works.map(w=>w.name).join('')),document.fonts.ready]).catch(()=>{});
   const late = await Promise.race([fonts,new Promise(ok=>setTimeout(()=>ok(true),800))]);
   if (!box.isConnected) return;
+  box.classList.add('ready');
   lay();
   let bounds = '';
   const check = () => {

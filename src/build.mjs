@@ -1,18 +1,20 @@
 // 자료를 정적 화면으로 만듭니다. node src/build.mjs [--fixture | --real]
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readJson, writeJson } from './genrank.mjs';
-import { hiddenSet, toFilm } from './films.mjs';
+import { hiddenSet, toFilm, visibleResults } from './films.mjs';
+import { discoveries, empties, evidence } from './found.mjs';
 import { awards } from './awards.mjs';
 import { pick } from './pick.mjs';
 import { cleanPairs } from './dates.mjs';
 import { shardOf } from './people.mjs';
 import { nextOpen, shortDay } from './ko.mjs';
-import { START, aboutPage, awardsPage, filmPage, filmPath, findPage, listPage, lostPage, personPage, personPath } from './html.mjs';
+import { START, aboutPage, awardsPage, emptyPage, filmPage, filmPath, findPage, foundPage, listPage, lostPage, personPage, personPath } from './html.mjs';
 import { printFonts, webFonts } from './fonts.mjs';
-import { awardsCard, filmCard, homeCard, painter, personCard } from './og.mjs';
+import { awardsCard, emptyCard, filmCard, foundCard, homeCard, painter, personCard } from './og.mjs';
 import { paletteOrder, tone } from '../site/art.js';
 import { sentencesOf } from './drawing.mjs';
 
@@ -38,8 +40,19 @@ export function plan({ weeks, names, years, pairs, categories, test = false }, {
   const ctx = { names, years, pairs: Object.assign([...pairs], { clean: cleanPairs(pairs) }), hidden: hiddenSet(hidden), test };
   const seasons = weeks.map(({ week, results }) => ({ week, ...pick(results.map(r => toFilm(r, ctx)), { max }) })).filter(s => s.films.length);
   if (!seasons.length) throw new Error('이름을 올릴 대답이 하나도 없습니다');
+  const prizes = seasons.map((s, i) => {
+    const earlier = seasons.slice(i + 1);
+    return awards(s.films, { all: s.all, week: s.week, before: earlier.length ? new Set(earlier.flatMap(e => e.films.flatMap(f => f.credits.flatMap(c => c.people.map(p => p.person)))).filter(Boolean)) : null });
+  });
+
+  // 첫 화면과 상은 고른 대답에서 정합니다. 빈자리와 근거에 실릴 질문은 받은 대답 전체에서 찾습니다.
+  const [current] = seasons, { week, all } = current;
+  const results = visibleResults(weeks.find(w => w.week === week).results, ctx);
+  const found = discoveries({ results, films: all, awards: prizes[0] }), empty = empties(all);
+  const linked = new Set([...empty, ...found.flatMap(evidence)].map(f => f.slug));
+  const published = current.films.concat(all.filter(f => linked.has(f.slug) && !current.films.includes(f)));
   const films = new Map(), people = new Map();
-  for (const s of seasons) for (const film of s.films) {
+  for (const s of seasons) for (const film of s === current ? published : s.films) {
     if (!films.has(film.slug)) films.set(film.slug, film);
     for (const c of film.credits) for (const p of c.people) {
       if (!p.person) continue;
@@ -52,11 +65,7 @@ export function plan({ weeks, names, years, pairs, categories, test = false }, {
   const tones = paletteOrder([...films.keys()], seasons[0].films.length);
   let index = 0;
   for (const film of films.values()) film.tone = tones[index++];
-  const prizes = seasons.map((s, i) => {
-    const earlier = seasons.slice(i + 1);
-    return awards(s.films, { all: s.all, week: s.week, before: earlier.length ? new Set(earlier.flatMap(e => e.films.flatMap(f => f.credits.flatMap(c => c.people.map(p => p.person)))).filter(Boolean)) : null });
-  });
-  return { week: seasons[0].week, seasons, films, people, prizes, categories, test };
+  return { week, seasons, films, people, prizes, categories, test, found, empty, published };
 }
 
 // 출연 정보와 영상에 얹을 문장. 화면에는 이웃의 이름을 전송하지 않습니다.
@@ -89,26 +98,34 @@ const calendar = (site, week) => {
 export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT, 'data'), url = process.env.SITE_URL || 'http://localhost:4173', contact = process.env.CONTACT || '', max = Number(process.env.MAX_FILMS) || 300, og = true, faces: wantFaces = true, log = console.log } = {}) {
   const hidden = await readJson(join(data, 'hidden.json'), []), show = plan(source, { hidden, max }), { week, films, people, prizes, seasons } = show;
   if (!show.test && !contact) throw new Error('진짜 자료로 만들 때는 이름을 빼 달라는 말을 받을 곳(메일이나 주소)을 CONTACT에 적어 주십시오');
+  // 꾸러미를 설치하지 않은 곳에서도 시험 자료는 외부 접속 없이 SVG 원본으로 둘러봅니다.
+  if (show.test && og === true && !existsSync(join(ROOT, 'node_modules/@resvg/resvg-wasm/index_bg.wasm'))) {
+    og = 'svg';
+    wantFaces = false;
+    log('시험 자료에 쓸 PNG 변환기가 없어 공유 그림은 SVG로 두고 기기의 글꼴을 씁니다');
+  }
   const files = new Map(), put = (path, body) => files.set(path, body), pages = [];
   const add = (path, html) => { put(path.endsWith('/') ? decodeURIComponent(path) + 'index.html' : path, html); if (path.endsWith('/')) pages.push(path); };
   const { shards, files: index } = findIndex(people, source.names);
   const css = await readFile(join(ROOT, 'site/app.css'), 'utf8');
   const code = new Map([['people.js', join(ROOT, 'src/people.mjs')], ['ko.js', join(ROOT, 'src/ko.mjs')], ...(await readdir(join(ROOT, 'site'))).filter(f => f.endsWith('.js')).map(f => [f, join(ROOT, 'site', f)])]);
   for (const [name, path] of code) put(`/js/${name}`, await readFile(path));
-  const site = { url: url.replace(/\/$/, ''), test: show.test, week, categories: show.categories, contact, shards, og, csp: `default-src 'self'; script-src 'self' 'sha256-${createHash('sha256').update(START).digest('base64')}'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; base-uri 'none'; form-action 'self'`, preload: [], version: createHash('sha256').update(css + [...code.keys()].map(k => files.get(`/js/${k}`)).join('')).digest('hex').slice(0, 8) };
+  const site = { url: url.replace(/\/$/, ''), test: show.test, week, categories: { digital: '디지털 자산', orgs: '조직', ...show.categories }, contact, shards, og, csp: `default-src 'self'; script-src 'self' 'sha256-${createHash('sha256').update(START).digest('base64')}'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; base-uri 'none'; form-action 'self'`, preload: [], version: createHash('sha256').update(css + [...code.keys()].map(k => files.get(`/js/${k}`)).join('')).digest('hex').slice(0, 8) };
 
   // 첫 화면의 다음은 고른 순서대로, 지난 주에만 있던 대답의 다음은 첫 대답입니다.
   const order = seasons[0].films, others = new Map([...people].map(([k, p]) => [k, p.weeks[0].week === week ? p.weeks[0].films.length : 0]));
   const render = () => {
     pages.length = 0;
-    add('/', filmPage(site, order[0], { home: true, next: order[1], others }));
+    add('/', filmPage(site, order[0], { home: true, next: order[1], others, fact: show.found[0] }));
     for (const film of films.values()) { const i = order.indexOf(film); add(filmPath(film), filmPage(site, film, { next: i < 0 ? order[0] : order.length > 1 ? order[(i + 1) % order.length] : null, others })); }
-    add('/find/', findPage(site));
-    add('/q/', listPage(site, { films: order }));
+    add('/found/', foundPage(site, show.found, seasons[0].all.length, prizes[0].read));
+    add('/empty/', emptyPage(site, show.empty));
+    add('/find/', findPage(site, show.empty));
+    add('/q/', listPage(site, { films: show.published }));
     const cats = new Map();
     for (const f of films.values()) for (const c of f.categories) cats.set(c, [...(cats.get(c) || []), f]);
     for (const [c, list] of cats) add(`/c/${encodeURIComponent(c)}/`, listPage(site, { films: list, category: c }));
-    for (const p of people.values()) add(personPath(p.key), personPage(site, { ...p, og: ogPeople ? `/og${personPath(p.key).slice(0, -1)}.png` : '/og/home.png' }, reelOf(p, show.test)));
+    for (const p of people.values()) add(personPath(p.key), personPage(site, { ...p, og: ogPeople ? `/og${personPath(p.key).slice(0, -1)}.png` : '/og/home.png' }, reelOf(p, show.test), show.empty));
     const weeks = seasons.map(s => s.week);
     prizes.forEach((a, i) => {
       const html = awardsPage(site, a, { weeks, hasPerson: k => people.has(k), og: `/og/awards/${a.week}.png` });
@@ -133,11 +150,14 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
   put('/app.css', faces + '\n' + css);
 
   if (og) {
-    const paint = await painter({ fonts: await printFonts({ dir: join(data, 'fonts') }), dir: join(data, 'og') });
-    put('/og/home.png', await paint(homeCard(order[0])));
-    for (const film of films.values()) put(`/og/q/${film.slug}.png`, await paint(filmCard(film)));
-    for (const a of prizes) put(`/og/awards/${a.week}.png`, await paint(awardsCard(a, show.test)));
-    if (ogPeople) for (const p of people.values()) put(`/og/p/${p.key}.png`, await paint(personCard(p, show.test)));
+    const paint = og === 'svg' ? svg => svg : await painter({ fonts: await printFonts({ dir: join(data, 'fonts') }), dir: join(data, 'og') });
+    const image = async (name, svg) => put(`/og/${name}.${og === 'svg' ? 'svg' : 'png'}`, await paint(svg));
+    await image('home', homeCard(order[0]));
+    await image('found', foundCard(site, show.found[0]));
+    await image('empty', emptyCard(site));
+    for (const film of films.values()) await image(`q/${film.slug}`, filmCard(film));
+    for (const a of prizes) await image(`awards/${a.week}`, awardsCard(a, show.test));
+    if (ogPeople) for (const p of people.values()) await image(`p/${p.key}`, personCard(p, show.test));
   }
 
   for (const [name, body] of index) put(`/find/${name}.json`, JSON.stringify(body));
