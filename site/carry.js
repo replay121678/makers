@@ -37,7 +37,7 @@ async function mount(first) {
     });
     const w = [...removed].at(-1);
     info.setAttribute('aria-hidden',!w);
-    $('.hint').hidden = !!w;
+    $('.hint').hidden = $('.what').hidden = !!w;
     back.hidden = !w;
     if (!w) return;
     $('b',info).textContent = w.name;
@@ -94,8 +94,10 @@ async function mount(first) {
     });
     // 세로쓰기에서는 로마자와 한글의 실제 높이가 다를 수 있습니다.
     for (const {tag} of row) {
-      const h = tag.scrollHeight;
+      tag.style.maxHeight = 'none';
+      const h = tag.offsetHeight+1;
       if (h > room) tag.style.fontSize = Math.max(least,parseFloat(tag.style.fontSize)*room/h)+'px';
+      tag.style.maxHeight = room+'px';
     }
     for (const w of removed) if (!row.some(p => p.work === w)) removed.delete(w);
     row.find(p => p.work === focused)?.button.focus({preventScroll:true});

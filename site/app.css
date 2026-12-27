@@ -28,11 +28,13 @@ h1,.title,.asks b,.then a,.prize h2,blockquote,.stack{font-family:var(--serif);f
 .ready .hint{visibility:visible}
 .card{position:relative;z-index:3;margin:0 var(--side);width:min(60%,740px);font-size:var(--head);line-height:1.4}
 .card[aria-hidden=true]{visibility:hidden}
+.what{position:absolute;z-index:3;left:var(--side);right:var(--side);font-size:var(--head);line-height:1.4}
 .detail{height:4.2em;overflow:auto;scrollbar-width:thin}
 .detail b,.solo .name b,.alone h1{color:var(--one)}
 .article{display:block}
 .foot{position:absolute;z-index:3;bottom:16px;left:var(--side);right:var(--side);font-size:clamp(16px,1.5vw,18px)}
 .foot>a{text-decoration:none}
+.foot i,.foot button{font-style:normal;white-space:nowrap}
 .foot nav{flex-shrink:0}
 .foot>a:hover,.brand:hover,.name:hover b,.stack a:hover{text-decoration:underline}
 blockquote{margin:5vh var(--side);font-size:clamp(24px,5vw,80px)}
@@ -152,6 +154,8 @@ blockquote{margin:5vh var(--side);font-size:clamp(24px,5vw,80px)}
   .top{display:grid;grid-template-columns:1fr auto;gap:0 12px}
   .q{max-width:100%;word-break:normal}
   .hint,.back{grid-column:1/-1;position:static;justify-self:end}
+  .what{transform:translateY(-40px)}
+  .hint{transform:translateY(22px)}
   .card{width:auto}
   .card .links{gap:0 1em}
   .foot{bottom:8px;gap:0}

@@ -145,6 +145,19 @@ test('대답 300편의 목록에는 글 수와 색을 담고 그림 경로를 �
   assert.doesNotMatch(page,/<path /);
 });
 
+test('첫 화면에 무엇을 하는 곳인지와 측정한 날과 출처가 있습니다', async () => {
+  const { films, people } = plan(await loadFixture());
+  for (const film of films.values()) {
+    const [, month, day] = film.week.split('-').map(Number), first = filmBody(site, film).split('class="roll sheet"')[0];
+    assert.match(first, /<p class="what">[^<]{12,}<\/p>/);
+    assert.ok(first.includes(`${month}월 ${day}일 측정, <i>출처: GenRank.com</i>`));
+  }
+  for (const person of people.values()) {
+    const [, month, day] = person.weeks[0].week.split('-').map(Number);
+    assert.ok(personPage(site, person, reelOf(person, true)).split('class="sheet"')[0].includes(`${month}월 ${day}일 측정, <i>출처: GenRank.com</i>`));
+  }
+});
+
 test('사람 화면은 같은 주에 읽은 서로 다른 문장을 여섯 편까지 링크로 둡니다', async () => {
   const source = many();
   const p = plan(source).people.get('naver/moonlight_92');

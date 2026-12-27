@@ -13,7 +13,7 @@ const out = (href, inner, cls = '') => `<a${cls && ` class="${cls}"`} href="${es
 // 주최 측은 링크만으로는 출처로 치지 않습니다. 사람이 보는 글로 이 말을 그대로 적습니다(2026-12-27 메일)
 const SOURCE = '출처: GenRank.com', HOME = 'https://www.genrank.com/ko-kr';
 
-export const TAGLINE = 'AI의 대답 한 문장을, 그 글을 먼저 쓴 사람들이 받치고 있습니다';
+export const TAGLINE = 'AI의 대답 한 문장을, AI가 읽은 글을 쓴 사람들이 받치고 있습니다';
 export const filmPath = film => `/q/${encodeURIComponent(film.slug)}/`;
 export const personPath = key => `/p/${key.split('/').map(encodeURIComponent).join('/')}/`;
 export const START = `for(const type of ['pointerdown','keydown','wheel','touchstart','scroll'])addEventListener(type,()=>document.documentElement.dataset.touched='1',{once:true,passive:true})`;
@@ -74,11 +74,12 @@ export function filmBody(site, film, { next, others = new Map(), home = false } 
   return `<main class="film" data-week="${film.week}" data-works="${film.works}">
 <section class="carry">
 <header class="top">${ask}${brand}<p class="hint">한 사람을 눌러 빼 보세요</p><button class="back" hidden>모두 돌려놓기</button></header>
+<p class="what">AI가 읽고 대답한 글을 누가 썼는지 보여 줍니다</p>
 <div class="card" aria-hidden="true"><div class="detail" role="status"><b></b>의 글을 뺐습니다<span class="count"></span><span class="article"></span></div>
 <div class="links"><a class="original" target="_blank" rel="noopener">원글 열기</a><a class="other">이 사람의 다른 대답</a></div></div>
 <blockquote>${esc(sentence(film))}</blockquote>
 <div class="stage"></div>
-<footer class="foot">${out(questionPage(film), `${esc(by)}의 대답, ${SOURCE}`)}<nav><a href="/find/">내 이름 찾기</a><a href="#names">이름 모두 보기</a><a href="${filmPath(next || film)}" id="next">다음 대답</a></nav></footer>
+<footer class="foot">${out(questionPage(film), `<span>${esc(by)}의 대답, ${shortDay(film.week)} 측정, <i>${SOURCE}</i></span>`)}<nav><a href="/find/">내 이름 찾기</a><a href="#names">이름 모두 보기</a><a href="${filmPath(next || film)}" id="next">다음 대답</a></nav></footer>
 <script type="application/json" id="film">${json(worksOf(film))}</script>
 </section>
 <div class="roll sheet" id="names" tabindex="-1">
@@ -115,7 +116,7 @@ export function personPage(site, p, reel) {
 <header class="top"><p class="q">AI의 대답 ${pieces(n)}이 이 사람의 글을 읽었습니다</p><a class="brand" href="/">만든 사람들</a></header>
 <div class="stack">${lines.map(({text, film}) => `<a href="${filmPath(film)}">${esc(text)}</a>`).join('')}</div>
 ${portrait(p.name)}<h1>${esc(p.name)}</h1>
-<footer class="foot">${out(questionPage(lines[0].film), SOURCE)}<button id="make" hidden>내 영상 저장</button></footer>
+<footer class="foot">${out(questionPage(lines[0].film), `<span>${shortDay(lines[0].film.week)} 측정, <i>${SOURCE}</i></span>`)}<button id="make" hidden>내 영상 저장</button></footer>
 </section>
 <div class="sheet">
 <div class="reel"><p class="status" role="status"></p><canvas id="screen" width="1080" height="1920" hidden aria-label="만들고 있는 영상"></canvas></div>
