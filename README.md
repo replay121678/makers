@@ -91,7 +91,7 @@ SITE_URL=https://주소 CONTACT=메일 npm run build -- --real
 
 `data/hidden.json`에 `["naver/아이디", "https://아이디.tistory.com"]`처럼 적은 사람은 명단, 찾기, 시상식, 셈 어디에도 나오지 않습니다. `data/`는 저장소에 넣지 않습니다.
 
-날마다 새 주를 보고 배포하는 일은 `tools/deploy.mjs`가 합니다. 새로 받은 답이 있을 때만 시험을 돌리고, 화면을 만들어 `gh-pages` 가지에 올립니다. 하루에 한 번 부르게 해 두면 새 측정이 나온 뒤 저절로 새 명단이 올라옵니다.
+날마다 새 주를 보고 배포하는 일은 `tools/deploy.mjs`가 합니다. 새로 받은 답이 있을 때만 시험을 돌리고, 화면을 만들어 `gh-pages` 가지에 올립니다. 한 번 공개한 질문은 `data/published.json`에 주마다 적어 두고 다음에도 올리며, 앞 판에 있던 주소가 새 판에 하나라도 없으면 올리지 않고 멈춥니다. 하루에 한 번 부르게 해 두면 새 측정이 나온 뒤 저절로 새 명단이 올라옵니다.
 
 ```sh
 GENRANK_API_KEY=... SITE_URL=https://나.github.io/makers CONTACT=메일 node tools/deploy.mjs

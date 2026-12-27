@@ -274,14 +274,16 @@ export function listPage(site, { films, category }) {
   const name = category && (site.categories[category] || category), groups = new Map();
   const heading = c => c ? `<h2><a href="/c/${encodeURIComponent(c)}/">${esc(site.categories[c] || c)}</a>${out(categoryPage(c), 'GenRank.com', 'src')}</h2>` : '<h2>그 밖의 질문</h2>';
   const caption = f => f.works ? `이름이 오른 글은 ${pieces(f.works)}입니다. ${f.solo ? `그중 ${pieces(f.solo)}은 혼자 쓴 글입니다` : '혼자 쓴 글은 없습니다'}` : '이 대답에 이름을 올릴 글이 없습니다';
+  // 새 주에 아직 받지 못한 분야는 앞서 받은 자료로 보이므로, 사이트의 날이 아니라 그 자료를 측정한 날을 적습니다.
+  const week = films.reduce((day, f) => f.week > day ? f.week : day, films[0]?.week || site.week), older = f => f.week === week ? '' : `. ${shortDay(f.week)} 측정`;
   for (const f of films) { const c = f.categories[0] || ''; groups.set(c, [...(groups.get(c) || []), f]); }
   const body = `${top(site)}
 <main class="sheet list">
-<header><p>${longDay(site.week)} 측정</p><h1>${name ? esc(name) : '모든 대답'}</h1><p class="lead">${name ? `이 카테고리의 대답 ${pieces(films.length)}입니다` : `대답 ${pieces(films.length)}을 모았습니다`}</p></header>
-${[...groups].map(([c, list]) => `<section class="part">${name ? '' : heading(c)}<ul class="asks">${list.map(f => `<li><a class="name" href="${filmPath(f)}"><b>${esc(f.question)}</b>${miniature(f)}<span>${caption(f)}</span></a></li>`).join('')}</ul></section>`).join('\n')}
-<section class="part last"><p>${out(category ? categoryPage(category) : HOME, measured(site.week), 'line')}</p><p class="links">${name ? '<a href="/q/">모든 대답</a>' : ''}<a href="/awards/">시상식</a><a href="/about/">안내</a></p></section>
+<header><p>${longDay(week)} 측정</p><h1>${name ? esc(name) : '모든 대답'}</h1><p class="lead">${name ? `이 카테고리의 대답 ${pieces(films.length)}입니다` : `대답 ${pieces(films.length)}을 모았습니다`}</p></header>
+${[...groups].map(([c, list]) => `<section class="part">${name ? '' : heading(c)}<ul class="asks">${list.map(f => `<li><a class="name" href="${filmPath(f)}"><b>${esc(f.question)}</b>${miniature(f)}<span>${caption(f)}${older(f)}</span></a></li>`).join('')}</ul></section>`).join('\n')}
+<section class="part last"><p>${out(category ? categoryPage(category) : HOME, measured(week), 'line')}</p><p class="links">${name ? '<a href="/q/">모든 대답</a>' : ''}<a href="/awards/">시상식</a><a href="/about/">안내</a></p></section>
 </main>`;
-  return page(site, { title: name ? `${name}: AI의 대답을 만든 사람들` : '모든 대답: 이번 주에 올라온 명단', desc: `${films.slice(0, 3).map(f => `「${f.question}」`).join(' ')} ${longDay(site.week)} 측정. AI가 읽은 글과 쓴 사람의 이름을 올립니다. 출처 GenRank.com`, path: category ? `/c/${encodeURIComponent(category)}/` : '/q/', body, cls: 'at-sheet', scripts: ['list'] });
+  return page(site, { title: name ? `${name}: AI의 대답을 만든 사람들` : '모든 대답: 이번 주에 올라온 명단', desc: `${films.slice(0, 3).map(f => `「${f.question}」`).join(' ')} ${longDay(week)} 측정. AI가 읽은 글과 쓴 사람의 이름을 올립니다. 출처 GenRank.com`, path: category ? `/c/${encodeURIComponent(category)}/` : '/q/', body, cls: 'at-sheet', scripts: ['list'] });
 }
 
 export function aboutPage(site) {

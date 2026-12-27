@@ -9,6 +9,7 @@ import { hiddenSet, toFilm, visibleResults } from './films.mjs';
 import { discoveries, empties, evidence } from './found.mjs';
 import { awards } from './awards.mjs';
 import { pick } from './pick.mjs';
+import { readKept } from './kept.mjs';
 import { cleanPairs } from './dates.mjs';
 import { shardOf } from './people.mjs';
 import { nextOpen, shortDay } from './ko.mjs';
@@ -36,7 +37,7 @@ export async function loadFixture(root = ROOT) {
 }
 
 // 자료 → 화면에 올릴 것. 파일을 쓰지 않습니다.
-export function plan({ weeks, names, years, pairs, categories, test = false }, { hidden = [], max = 300 } = {}) {
+export function plan({ weeks, names, years, pairs, categories, test = false }, { hidden = [], max = 300, kept = {} } = {}) {
   const ctx = { names, years, pairs: Object.assign([...pairs], { clean: cleanPairs(pairs) }), hidden: hiddenSet(hidden), test };
   const seasons = weeks.map(({ week, results }) => ({ week, ...pick(results.map(r => toFilm(r, ctx)), { max }) })).filter(s => s.films.length);
   if (!seasons.length) throw new Error('이름을 올릴 대답이 하나도 없습니다');
@@ -50,9 +51,13 @@ export function plan({ weeks, names, years, pairs, categories, test = false }, {
   const results = visibleResults(weeks.find(w => w.week === week).results, ctx);
   const found = discoveries({ results, films: all, awards: prizes[0] }), empty = empties(all);
   const linked = new Set([...empty, ...found.flatMap(evidence)].map(f => f.slug));
-  const published = current.films.concat(all.filter(f => linked.has(f.slug) && !current.films.includes(f)));
-  const films = new Map(), people = new Map();
-  for (const s of seasons) for (const film of s === current ? published : s.films) {
+  // 고른 것이 바뀌어도 한 번 공개한 질문은 그 주의 자료로 계속 올립니다.
+  for (const s of seasons) {
+    const picked = new Set(s.films), more = new Set(kept[s.week] || []);
+    s.shown = s.films.concat(s.all.filter(f => !picked.has(f) && (more.has(f.slug) || (s === current && linked.has(f.slug)))));
+  }
+  const published = current.shown, films = new Map(), people = new Map();
+  for (const s of seasons) for (const film of s.shown) {
     if (!films.has(film.slug)) films.set(film.slug, film);
     for (const c of film.credits) for (const p of c.people) {
       if (!p.person) continue;
@@ -96,7 +101,7 @@ const calendar = (site, week) => {
 };
 
 export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT, 'data'), url = process.env.SITE_URL || 'http://localhost:4173', contact = process.env.CONTACT || '', max = Number(process.env.MAX_FILMS) || 300, og = true, faces: wantFaces = true, log = console.log } = {}) {
-  const hidden = await readJson(join(data, 'hidden.json'), []), show = plan(source, { hidden, max }), { week, films, people, prizes, seasons } = show;
+  const hidden = await readJson(join(data, 'hidden.json'), []), show = plan(source, { hidden, max, kept: await readKept(data) }), { week, films, people, prizes, seasons } = show;
   if (!show.test && !contact) throw new Error('진짜 자료로 만들 때는 이름을 빼 달라는 말을 받을 곳(메일이나 주소)을 CONTACT에 적어 주십시오');
   // 꾸러미를 설치하지 않은 곳에서도 시험 자료는 외부 접속 없이 SVG 원본으로 둘러봅니다.
   if (show.test && og === true && !existsSync(join(ROOT, 'node_modules/@resvg/resvg-wasm/index_bg.wasm'))) {
@@ -125,7 +130,7 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
     const cats = new Map();
     for (const f of films.values()) for (const c of f.categories) cats.set(c, [...(cats.get(c) || []), f]);
     for (const [c, list] of cats) add(`/c/${encodeURIComponent(c)}/`, listPage(site, { films: list, category: c }));
-    for (const p of people.values()) add(personPath(p.key), personPage(site, { ...p, og: ogPeople ? `/og${personPath(p.key).slice(0, -1)}.png` : '/og/home.png' }, reelOf(p, show.test), show.empty));
+    for (const p of people.values()) add(personPath(p.key), personPage(site, { ...p, og: pictured.has(p.key) ? `/og${personPath(p.key).slice(0, -1)}.png` : '/og/home.png' }, reelOf(p, show.test), show.empty));
     const weeks = seasons.map(s => s.week);
     prizes.forEach((a, i) => {
       const html = awardsPage(site, a, { weeks, hasPerson: k => people.has(k), og: `/og/awards/${a.week}.png` });
@@ -135,7 +140,8 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
     add('/about/', aboutPage(site));
     add('/404.html', lostPage(site));
   };
-  const ogPeople = people.size <= 6000;
+  // 깃허브 페이지에는 1GB까지 올립니다. 사람 그림은 한 장이 65KB쯤이라 새 주의 사람부터 7,500명까지 그립니다.
+  const pictured = new Set([...people.keys()].slice(0, 7500));
   render();
 
   // 화면에 나온 글자로 글꼴을 만들고, 그 주소를 넣어 한 번 더 그립니다.
@@ -157,7 +163,7 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
     await image('empty', emptyCard(site));
     for (const film of films.values()) await image(`q/${film.slug}`, filmCard(film));
     for (const a of prizes) await image(`awards/${a.week}`, awardsCard(a, show.test));
-    if (ogPeople) for (const p of people.values()) await image(`p/${p.key}`, personCard(p, show.test));
+    for (const p of people.values()) if (pictured.has(p.key)) await image(`p/${p.key}`, personCard(p, show.test));
   }
 
   for (const [name, body] of index) put(`/find/${name}.json`, JSON.stringify(body));
@@ -173,7 +179,7 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
 
   await rm(out, { recursive: true, force: true });
   for (const [path, body] of files) { const file = join(out, path); await mkdir(dirname(file), { recursive: true }); await writeFile(file, body); }
-  if (!show.test) for (const s of seasons) await writeJson(join(data, 'picked', s.week + '.json'), { week: s.week, seen: s.seen, fit: s.fit, first: s.first, films: s.films.map(f => f.slug) });
+  if (!show.test) for (const s of seasons) await writeJson(join(data, 'picked', s.week + '.json'), { week: s.week, seen: s.seen, fit: s.fit, first: s.first, films: s.films.map(f => f.slug), shown: s.shown.map(f => f.slug) });
   log(`${show.test ? '시험 자료' : week + ' 주'}: 명단 ${films.size}편, 사람 ${people.size}명, 파일 ${files.size}개\n첫 화면: ${order[0].question} (${seasons[0].first.why})`);
   return { files, site, show };
 }
