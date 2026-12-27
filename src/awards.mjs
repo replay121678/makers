@@ -71,10 +71,12 @@ export function awards(films, { before = null, week = films[0]?.week, all = film
   const places = new Map();
   for (const w of read) places.set(w.who.where || w.who.name, (places.get(w.who.where || w.who.name) || 0) + 1);
   const [place, many] = [...places].sort((a, b) => b[1] - a[1])[0] || ['', 0];
+  // 상은 고른 대답에서, 사실은 받은 대답 모두에서 세어 글의 수가 다르므로 어디에서 센 수인지 함께 적습니다.
+  const from = `받은 대답 ${josa(pieces(all.length), '이', '가')} 읽은 글 ${pieces(read.length)}`;
   const facts = [
     { text: all.length >= 10 && leaning && leaning < all.length ? `혼자 쓴 글에 기댄 대답은 열 편 가운데 ${share(leaning, all.length)}입니다.` : `살펴본 대답 ${all.length === 1 ? `한 편은` : `${pieces(all.length)} 가운데 ${leaning === all.length ? '한 편도 빠짐없이' : leaning ? pieces(leaning) + '이' : '한 편도'}`} 혼자 쓴 글에 ${leaning ? '기댔습니다' : '기대지 않았습니다'}.`, how: `근거에 개인 블로그가 한 편이라도 있는 대답 ${leaning}편 ÷ 살펴본 대답 ${all.length}편` },
-    { text: shared ? `이름이 오른 글 ${pieces(read.length)} 가운데 둘 이상의 AI가 함께 읽은 글은 ${pieces(shared)}${shared * 4 < read.length ? '뿐' : ''}입니다.` : `이름이 오른 글 ${pieces(read.length)} 가운데 둘 이상의 AI가 함께 읽은 글은 한 편도 없습니다. AI마다 다른 글을 읽었습니다.`, how: `주소가 같은 글을 하나로 묶은 뒤 두 AI 이상이 인용한 글 ${shared}편 ÷ 모든 글 ${read.length}편` },
-    { text: `가장 많은 글이 나온 곳은 ${toward(place)}, ${pieces(many)}입니다.`, how: `이름이 오른 글 ${read.length}편을 실린 곳마다 센 것` },
+    { text: shared ? `${from} 가운데 둘 이상의 AI가 함께 읽은 글은 ${pieces(shared)}${shared * 4 < read.length ? '뿐' : ''}입니다.` : `${from} 가운데 둘 이상의 AI가 함께 읽은 글은 한 편도 없습니다. AI마다 다른 글을 읽었습니다.`, how: `주소가 같은 글을 하나로 묶은 뒤 두 AI 이상이 인용한 글 ${shared.toLocaleString('ko-KR')}편 ÷ 모든 글 ${read.length.toLocaleString('ko-KR')}편` },
+    { text: `가장 많은 글이 나온 곳은 ${toward(place)}, ${pieces(many)}입니다.`, how: `${from}을 실린 곳마다 센 것` },
   ];
   return { week, films: films.length, works: works.length, people: people.length, list, silent: [...silent.values()], facts };
 }

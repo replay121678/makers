@@ -126,6 +126,12 @@ test('사실은 고른 대답이 아니라 받은 대답 모두에서 셉니다'
   assert.match(a.facts[0].how, /4편 ÷ 살펴본 대답 6편/);
   assert.equal(a.silent.find(s => s.ai === 'Gemini').silent, awards(films).silent.find(s => s.ai === 'Gemini')?.silent + 2);
   assert.equal(a.films, 4);
+  // 상은 고른 대답 넷에서, 사실은 받은 대답 여섯에서 세므로 글의 수가 다릅니다. 무엇에서 센 수인지 말해야 합니다.
+  const many = new Set([...films, ...none].flatMap(f => f.credits.flatMap(c => c.people.flatMap(p => p.works.map(w => w.work))))).size;
+  assert.ok(many > a.works);
+  assert.match(a.facts[1].text, new RegExp(`^받은 대답 여섯 편이 읽은 글 ${pieces(many)} 가운데`));
+  assert.ok(a.facts[2].how.startsWith(`받은 대답 여섯 편이 읽은 글 ${pieces(many)}`));
+  assert.ok(!a.facts.some(f => /이름이 오른 글/.test(f.text + f.how)));
   assert.equal(pick([...films, ...none]).all.length, 6);
 });
 
