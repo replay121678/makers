@@ -1,18 +1,15 @@
-// 고운바탕과 고딕 A1을 만들 때 한 번 받아 우리 주소에서 내줍니다. 쓴 글자만 담아 가볍게 합니다. 둘 다 SIL OFL 1.1입니다.
+// 본명조와 고딕 A1을 만들 때 한 번 받아 우리 주소에서 내줍니다. 둘 다 SIL OFL 1.1입니다.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
-// latin은 숫자와 로마자를 한글의 키에 맞추는 비율입니다. 화면을 재어 정했습니다.
 export const FACES = [
-  { family: 'Gowun Batang', weight: 400, latin: 106 },
-  { family: 'Gothic A1', weight: 400, latin: 103 },
-  { family: 'Gothic A1', weight: 600, latin: 103 },
+  { family: 'Noto Serif KR', weight: 900, latin: 100, print: 'NotoSerifKR-Black.ttf' },
+  { family: 'Gothic A1', weight: 600, latin: 103, print: 'GothicA1-SemiBold.ttf' },
+  { family: 'Gothic A1', weight: 800, latin: 103, print: 'GothicA1-ExtraBold.ttf' },
 ];
-const PRINT = {
-  'GowunBatang-Regular.ttf': 'gowunbatang', 'GothicA1-Regular.ttf': 'gothica1', 'GothicA1-SemiBold.ttf': 'gothica1',
-};
+const sheetUrl = face => `https://fonts.googleapis.com/css2?family=${face.family.replace(/ /g, '+')}:wght@${face.weight}`;
 const LATIN = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('') + '·×÷–—‘’“”…';
 
 const hash = s => createHash('sha256').update(s).digest('hex').slice(0, 12);
@@ -42,7 +39,7 @@ export async function webFonts(texts, { dir = 'data/fonts' } = {}) {
   const files = new Map(), css = [], preload = [];
   for (const face of FACES) for (const [i, chars] of groups(texts).entries()) {
     const key = hash(`${face.family}${face.weight}${chars}`), name = `${face.family.replace(/\s/g, '').toLowerCase()}-${face.weight}-${key}.woff2`;
-    const sheet = String(await cached(dir, key + '.css', `https://fonts.googleapis.com/css2?family=${face.family.replace(/ /g, '+')}:wght@${face.weight}&text=${encodeURIComponent(chars)}`, AGENT));
+    const sheet = String(await cached(dir, key + '.css', `${sheetUrl(face)}&text=${encodeURIComponent(chars)}`, AGENT));
     const url = /url\((https:[^)]+)\)\s*format\('woff2'\)/.exec(sheet)?.[1];
     if (!url) throw new Error('글꼴 주소를 읽지 못했습니다');
     files.set(name, await cached(dir, name, url));
@@ -52,12 +49,18 @@ export async function webFonts(texts, { dir = 'data/fonts' } = {}) {
   return { files, css: css.join('\n'), preload };
 }
 
-// 공유 그림을 그릴 때 쓰는 원본 글꼴
+// resvg는 가변 글꼴의 축을 바꿀 수 없어 브라우저용 CSS 대신 굵기별 TTF를 받습니다.
 export async function printFonts({ dir = 'data/fonts' } = {}) {
   const out = [];
-  for (const [name, folder] of Object.entries(PRINT)) {
-    await cached(dir, name, `https://raw.githubusercontent.com/google/fonts/main/ofl/${folder}/${name}`);
-    out.push(join(dir, name));
+  for (const face of FACES) {
+    const path = join(dir, face.print);
+    try { await access(path); } catch {
+      const sheet = String(await cached(dir, face.print + '.css', sheetUrl(face), 'makers-print'));
+      const url = /url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.ttf)\)/.exec(sheet)?.[1];
+      if (!url) throw new Error(`${face.family} ${face.weight} TTF 주소가 없습니다`);
+      await cached(dir, face.print, url);
+    }
+    out.push(path);
   }
   return out;
 }

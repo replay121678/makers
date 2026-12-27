@@ -20,7 +20,7 @@ test('시험 자료 한 편으로 모든 화면이 만들어집니다', async t 
   for (const p of ['/index.html', '/q/plants-best-general-3/index.html', '/find/index.html', '/p/naver/soungwoo7377/index.html', '/awards/2026-12-20/index.html', '/awards/index.html', '/about/index.html', '/q/index.html', '/c/houseplants/index.html', '/404.html', '/sitemap.xml', '/robots.txt', '/next.ics']) assert.ok(files.has(p), p);
   for (const [p, h] of pages) assert.ok(h.includes('시험 자료'), `${p}: 시험 자료라고 적습니다`);
   const home = files.get('/index.html');
-  for (const word of ['거실에는 몬스테라가 가장 무난합니다.', '2020년에 쓴 글', '시나브로랩스', '누구의 글을 읽었는지 밝히지 않았습니다', '이름이 오른 글 열여섯 편', '그중 혼자 쓴 글 일곱 편', 'https://www.genrank.com/ko-kr/q/plants-best-general-3', '2026년 12월 20일']) assert.ok(home.includes(word), word);
+  for (const word of ['거실에는 몬스테라가 가장 무난합니다.', '2020년에 쓴 글', '시나브로랩스', '누구의 글을 읽었는지 밝히지 않았습니다', '이 대답은 글 열여섯 편을 읽고', '그중 일곱 편은 혼자 쓴 글', 'https://www.genrank.com/ko-kr/q/plants-best-general-3', '2026년 12월 20일']) assert.ok(home.includes(word), word);
   assert.match(files.get('/next.ics'), /DTSTART:20270103T120000Z/);
 });
 
@@ -69,7 +69,7 @@ test('자료가 나오는 모든 화면에 출처가 보이는 글로 있습니�
   const pages = [...files].filter(([p]) => p.endsWith('.html') && p !== '/404.html');
   assert.ok(pages.length > 8);
   assert.deepEqual(pages.filter(([, html]) => !seen(String(html)).includes('출처: GenRank.com')).map(([p]) => p), []);
-  const scene = String(files.get('/index.html')).match(/<section class="scene[\s\S]*?<\/section>/)[0];
+  const scene = String(files.get('/index.html')).match(/<section class="carry"[\s\S]*?<\/section>/)[0];
   assert.match(seen('<body' + scene), /출처: GenRank\.com/, '대답을 옮긴 첫 화면에도 있어야 합니다');
 });
 
@@ -88,7 +88,7 @@ test('대답 원문은 마지막 대사 한 문장만 옮깁니다', async t => 
 test('숨긴 사람은 어느 파일에도 없습니다', async t => {
   const { files } = await make(t, await loadFixture(), { hidden: ['https://blog.naver.com/soungwoo7377', 'site/sinabrolabs.kr'] });
   for (const [p, body] of files) { assert.ok(!/soungwoo7377|sinabrolabs/.test(p), p); if (!p.startsWith('/js/')) assert.ok(!/soungwoo7377|시나브로랩스|sinabrolabs/.test(String(body)), p); }
-  assert.ok(files.get('/index.html').includes('이름이 오른 글 열네 편'));
+  assert.ok(files.get('/index.html').includes('이 대답은 글 열네 편을 읽고'));
 });
 
 test('지난 주의 출연작이 이어지고, 다음 대답은 한 바퀴 돕니다', async t => {

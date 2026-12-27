@@ -13,6 +13,8 @@ import { nextOpen, shortDay } from './ko.mjs';
 import { START, aboutPage, awardsPage, filmPage, filmPath, findPage, listPage, lostPage, personPage, personPath } from './html.mjs';
 import { printFonts, webFonts } from './fonts.mjs';
 import { awardsCard, filmCard, homeCard, painter, personCard } from './og.mjs';
+import { paletteOrder, tone } from '../site/art.js';
+import { sentencesOf } from './drawing.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -47,6 +49,9 @@ export function plan({ weeks, names, years, pairs, categories, test = false }, {
       people.set(p.person, who);
     }
   }
+  const tones = paletteOrder([...films.keys()], seasons[0].films.length);
+  let index = 0;
+  for (const film of films.values()) film.tone = tones[index++];
   const prizes = seasons.map((s, i) => {
     const earlier = seasons.slice(i + 1);
     return awards(s.films, { all: s.all, week: s.week, before: earlier.length ? new Set(earlier.flatMap(e => e.films.flatMap(f => f.credits.flatMap(c => c.people.map(p => p.person)))).filter(Boolean)) : null });
@@ -54,13 +59,13 @@ export function plan({ weeks, names, years, pairs, categories, test = false }, {
   return { week: seasons[0].week, seasons, films, people, prizes, categories, test };
 }
 
-// 영상에 넣을 만큼만: 그 사람의 앞뒤 이름
+// 출연 정보와 영상에 얹을 문장. 화면에는 이웃의 이름을 전송하지 않습니다.
 export function reelOf(person, test) {
   const { film, person: me } = person.weeks[0].films.find(f => f.film.line) || person.weeks[0].films[0];
   const rows = film.credits.flatMap(c => c.people.map((p, i) => ({ job: i ? '' : c.job, at: c.job, name: p.name, sub: p.where || '', ...(p.key === me.key && { me: true, role: c.job }) }))), at = rows.findIndex(r => r.me);
   const near = rows.slice(Math.max(0, at - 5), at + 6);
   if (near[0] && !near[0].job) near[0].job = near[0].at;
-  return { name: person.name, question: film.question, line: film.line && { text: film.line.text, ai: film.line.ai }, rows: near.map(({ at, ...r }) => r), week: film.week, test };
+  return { name: person.name, question: film.question, lines: sentencesOf(person).map(s => s.text), tone: tone(person.name), rows: near.map(({ at, ...r }) => r), week: film.week, test };
 }
 
 export function findIndex(people, names) {
@@ -78,7 +83,7 @@ export function findIndex(people, names) {
 
 const calendar = (site, week) => {
   const day = nextOpen(week).replaceAll('-', '');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mandeun-saramdeul//KO', 'BEGIN:VEVENT', `UID:credits-${day}@mandeun-saramdeul`, `DTSTAMP:${week.replaceAll('-', '')}T000000Z`, `DTSTART:${day}T120000Z`, `DTEND:${day}T121500Z`, 'SUMMARY:새 크레딧에 내 이름이 있는지 보기', `DESCRIPTION:${shortDay(nextOpen(week))} 크레딧이 올라옵니다. ${site.url}/find/`, `URL:${site.url}/find/`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mandeun-saramdeul//KO', 'BEGIN:VEVENT', `UID:credits-${day}@mandeun-saramdeul`, `DTSTAMP:${week.replaceAll('-', '')}T000000Z`, `DTSTART:${day}T120000Z`, `DTEND:${day}T121500Z`, 'SUMMARY:새 명단에 내 이름이 있는지 보기', `DESCRIPTION:${shortDay(nextOpen(week))} 명단이 올라옵니다. ${site.url}/find/`, `URL:${site.url}/find/`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 };
 
 export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT, 'data'), url = process.env.SITE_URL || 'http://localhost:4173', contact = process.env.CONTACT || '', max = Number(process.env.MAX_FILMS) || 300, og = true, faces: wantFaces = true, log = console.log } = {}) {
@@ -129,10 +134,10 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
 
   if (og) {
     const paint = await painter({ fonts: await printFonts({ dir: join(data, 'fonts') }), dir: join(data, 'og') });
-    put('/og/home.png', await paint(homeCard(show.test)));
+    put('/og/home.png', await paint(homeCard(order[0])));
     for (const film of films.values()) put(`/og/q/${film.slug}.png`, await paint(filmCard(film)));
     for (const a of prizes) put(`/og/awards/${a.week}.png`, await paint(awardsCard(a, show.test)));
-    if (ogPeople) for (const p of people.values()) { const { film, person } = p.weeks[0].films[0]; put(`/og/p/${p.key}.png`, await paint(personCard(p, film, person.job, show.test))); }
+    if (ogPeople) for (const p of people.values()) put(`/og/p/${p.key}.png`, await paint(personCard(p, show.test)));
   }
 
   for (const [name, body] of index) put(`/find/${name}.json`, JSON.stringify(body));
@@ -149,7 +154,7 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
   await rm(out, { recursive: true, force: true });
   for (const [path, body] of files) { const file = join(out, path); await mkdir(dirname(file), { recursive: true }); await writeFile(file, body); }
   if (!show.test) for (const s of seasons) await writeJson(join(data, 'picked', s.week + '.json'), { week: s.week, seen: s.seen, fit: s.fit, first: s.first, films: s.films.map(f => f.slug) });
-  log(`${show.test ? '시험 자료' : week + ' 주'}: 크레딧 ${films.size}편, 사람 ${people.size}명, 파일 ${files.size}개\n첫 화면: ${order[0].question} (${seasons[0].first.why})`);
+  log(`${show.test ? '시험 자료' : week + ' 주'}: 명단 ${films.size}편, 사람 ${people.size}명, 파일 ${files.size}개\n첫 화면: ${order[0].question} (${seasons[0].first.why})`);
   return { files, site, show };
 }
 

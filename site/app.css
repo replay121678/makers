@@ -1,150 +1,172 @@
-:root{--bg:#050505;--ink:#e8e4da;--soft:#a7a196;--dim:#8b867b;--bar:max(48px,2.6rem);--gut:1.35rem;--side:1.25rem}
-*{box-sizing:border-box;margin:0;padding:0}
-html{font-size:clamp(16px,12.66px + .857vw,25px);background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%;text-size-adjust:100%;scrollbar-color:#8b867b #050505;scrollbar-width:thin}
-body{font:400 .875rem/1.7 'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased;font-kerning:normal;min-height:100svh}
-h1,h2,h3{font:inherit}ul{list-style:none}
-a{color:inherit;text-decoration:none}
-button,input{font:inherit;color:inherit;background:none;border:0;border-radius:0;appearance:none}
-button{cursor:pointer}
+*{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
-:focus-visible{outline:1px solid var(--ink);outline-offset:.3rem}
-::selection{background:var(--ink);color:var(--bg)}
-b{font-weight:600}strong{font-weight:400;color:var(--ink)}.who strong{white-space:nowrap}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{--side:clamp(20px,4vw,48px);--serif:'Noto Serif KR',serif;--head:clamp(17px,1.65vw,20px);
+  color:var(--ink);background:var(--ground);font:600 clamp(16px,1.45vw,19px)/1.55 'Gothic A1',sans-serif;
+  word-break:keep-all;overflow-wrap:anywhere}
+a,button,input{color:inherit;font:inherit;min-height:44px;min-width:44px;max-width:100%;border-radius:0}
+a,button{display:inline-flex;align-items:center;text-underline-offset:.18em;text-decoration:underline;cursor:pointer}
+button{appearance:none;background:none;padding:0;border:0}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+b,strong,h2,h3{font-weight:800}
+ul{list-style:none;padding:0}
+h1,.title,.asks b,.then a,.prize h2,blockquote,.stack{font-family:var(--serif);font-weight:900;line-height:1.18}
+.brand,.brand a{font:inherit;font-weight:800;white-space:nowrap;text-decoration:none}
+.mast,.top,.foot,.links,.foot nav{display:flex;align-items:center;justify-content:space-between;gap:0 1.3em}
+.mast,.top{margin:26px var(--side) 0;font-size:var(--head);line-height:1.45}
+.mast .brand{margin-left:auto}
+.links{flex-wrap:wrap;justify-content:flex-start}
+.bottom{margin:3em auto;padding:0 var(--side);justify-content:center}
+.test,.small,.how,.more,.asks span,.who span,.who p,.works{font-size:.9em}
 
-/* 위의 띠: 이름은 이 선에서 화면 밖으로 나갑니다 */
-.top{position:fixed;z-index:3;inset:0 0 auto;height:calc(var(--bar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) var(--side) 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:linear-gradient(var(--bg) 62%,transparent);font-size:clamp(13px,.6875rem + 2px,17px);color:var(--dim)}
-.top>:first-child{justify-self:start}.top>#sound{justify-self:end;grid-column:3}.top .test{grid-column:2}
-.top a,.top button{min-height:44px;min-width:44px;display:flex;align-items:center}
-.top #sound{justify-content:flex-end}
-.top a:hover,.top button:hover{color:var(--ink)}
-
-/* 아래: 늘 두 가지만 */
-.foot{position:fixed;z-index:3;inset:auto 0 0;display:flex;justify-content:space-between;align-items:flex-end;padding:3.5rem var(--side) calc(.7rem + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 52%);pointer-events:none;font-size:clamp(15px,.75rem + 3px,19px)}
-.foot a,.line{display:inline-flex;align-items:center;min-height:44px;pointer-events:auto;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.45em;text-decoration-color:var(--dim)}
-.foot a:hover,.line:hover{text-decoration-color:var(--ink)}
-.foot a[aria-current]{color:var(--dim);text-decoration:none}
-.note{position:fixed;z-index:4;inset:auto 0 calc(4.4rem + env(safe-area-inset-bottom));text-align:center;padding:0 var(--side);pointer-events:none}
-.note a,.note button{pointer-events:auto}
-
-/* 크레딧 */
-.film{max-width:34rem;margin:0 auto}
-.title{font-family:'Gowun Batang','AppleMyungjo','Batang',serif;text-wrap:balance}
-.scene{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;min-height:70svh;padding:calc(var(--bar) + 1rem) 1.75rem 0}
-.scene .ask{font-size:.8125rem;color:var(--soft);margin-bottom:.9rem;text-wrap:balance}
-.scene blockquote{font:400 1.375rem/1.62 'Gowun Batang','AppleMyungjo','Batang',serif;text-wrap:balance;quotes:'“' '”'}
-.scene blockquote::before{content:open-quote}.scene blockquote::after{content:close-quote}
-.scene .by{font-size:.8125rem;color:var(--dim);margin-top:.9rem}
-.scene.only .ask{font:400 1.375rem/1.62 'Gowun Batang','AppleMyungjo','Batang',serif;color:var(--ink)}
-.card{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:60svh;padding:var(--bar) 1.75rem}
-.card .title{font-size:1.875rem;line-height:1.5}
-.card p:not(.title){margin-top:1.1rem;color:var(--soft);font-size:.875rem;line-height:1.8}
-.card .ask .title{font-size:1.625rem;line-height:1.55}
-.card .ask a{display:inline-block;padding:.4rem 0}
-.film[data-title=brand] .card>.ask,.film[data-title=ask] .card>.brand{display:none}
-.film .scene .ask{display:block}
-.job{display:grid;grid-template-columns:36% minmax(0,1fr);column-gap:var(--gut);padding-right:var(--side);margin-bottom:3.4rem}
-.job>h2,.job>h3{font-size:.875rem;line-height:1.5rem;color:var(--soft);text-align:right;padding:.15rem 0 0 .5rem}
-.who{margin-bottom:1.6rem}.who:last-child{margin-bottom:0}
-.name{display:block;min-height:44px}
-.who b{display:block;font-size:1.125rem;line-height:1.65rem;letter-spacing:-.005em}
-.who span,.who p{display:block;font-size:.8125rem;line-height:1.65;color:var(--soft)}
-.who p{color:var(--dim);text-wrap:balance}
-.pairs li{display:flex;flex-wrap:wrap;align-items:center;column-gap:.9rem}.sheet .works .src{color:var(--dim)}
-.who .t{text-wrap:balance;text-indent:-.45em}
-.who.big b,.prize .who.big b{font-size:1.625rem;line-height:2.1rem;letter-spacing:-.015em}
-.who.none b{font-weight:400;color:var(--dim)}
-.name:hover b,.name:hover span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.3em}
-.works a{display:inline-flex;align-items:center;text-wrap:balance;min-height:44px;font-size:.8125rem;line-height:1.5;color:var(--soft)}
-.works a:hover,.more:hover{color:var(--ink)}
-.more{display:inline-flex;align-items:center;min-height:44px;font-size:.8125rem;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.4em;text-decoration-color:var(--dim)}
-.end{min-height:100svh}
-.end .title{font-size:1.5rem;line-height:1.75}
-.end p.then{color:var(--dim);margin-top:2.4rem;max-width:22rem}
-.end .then a{display:flex;justify-content:center;align-items:center;min-height:44px;color:var(--ink);font-family:'Gowun Batang',serif;font-size:1.0625rem}
-.links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 1.4rem}
-.links a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;justify-content:center;color:var(--soft)}
-.links a,.sheet .works a,.part>h2 a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.4em;text-decoration-color:var(--dim)}
-.links a:hover{color:var(--ink)}
-.film{padding-bottom:5rem}
-
-/* 자바스크립트가 켜져 있고 움직여도 될 때 */
-.play .film{padding-bottom:0}
-.play .scene{position:fixed;z-index:1;inset:0;max-width:34rem;margin:0 auto;padding-bottom:max(16svh,7.4rem);transition:opacity .22s linear}
-.play .roll{opacity:0;visibility:hidden;will-change:transform}
-.play .card{min-height:86svh;padding-bottom:0}
-.play .job{transition:opacity .9s linear}.play:not([data-at=roll]) .job{opacity:0}
-.play[data-at=black] .scene,.play[data-at=title] .scene,.play[data-at=roll] .scene{opacity:0;visibility:hidden;transition:opacity .22s linear,visibility 0s .22s}
-.play[data-at=title] .roll,.play[data-at=roll] .roll{opacity:1;visibility:visible;transition:opacity 1.1s ease-out}
-.play .end{min-height:100svh;padding-bottom:14svh}
-
-/* 영사기의 빛은 글 뒤에 깝니다 */
-#beam{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-main{position:relative;z-index:1}
-.play .scene{z-index:1}
-
-/* 넓은 화면: 대사와 제목과 이름이 한 세로줄에서 시작하고, 왼쪽은 빛이 지나는 자리입니다 */
-@media (min-width:900px){
-.film{max-width:none;--axis:41vw}
-.scene,.play .scene{max-width:none;margin:0;align-items:flex-start;text-align:left;justify-content:center;padding:var(--bar) 5vw 4vh var(--axis)}
-.scene blockquote,.scene.only .ask{font-size:2.35rem;line-height:1.42;letter-spacing:-.02em;text-indent:-.42em}
-.scene .ask{font-size:1rem;margin-bottom:1.3rem}.scene .by{font-size:.875rem;margin-top:1.4rem}
-.card{align-items:flex-start;text-align:left;padding-left:var(--axis);padding-right:5vw}
-.card .title,.card .ask .title{font-size:2.6rem;line-height:1.36;letter-spacing:-.02em}
-.end .title{font-size:1.9rem;line-height:1.6}.end .then a{justify-content:flex-start;font-size:1.375rem}.end .links{justify-content:flex-start}
-.film .job{grid-template-columns:calc(var(--axis) - var(--gut)) minmax(0,34rem);margin-bottom:4.6rem}
-.film .job>h2{line-height:2.1rem}
-.film .who{margin-bottom:2.1rem}.film .who b{font-size:1.5rem;line-height:2.1rem}.film .who.big b{font-size:2.1rem;line-height:2.7rem}
-.film .who span,.film .who p{font-size:.875rem}
+/* 첫 화면. 빠진 글을 알리는 자리는 처음부터 비워 둡니다. */
+.carry,.alone{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden}
+.top{position:relative;z-index:3;align-items:flex-start}
+.q{font:inherit;max-width:min(34ch,62%);padding-top:8px}
+.hint,.back{position:absolute;right:0;top:44px;display:flex;align-items:center;height:44px}
+.hint{visibility:hidden}
+.ready .hint{visibility:visible}
+.card{position:relative;z-index:3;margin:0 var(--side);width:min(60%,740px);font-size:var(--head);line-height:1.4}
+.card[aria-hidden=true]{visibility:hidden}
+.detail{height:4.2em;overflow:auto;scrollbar-width:thin}
+.detail b,.solo .name b,.alone h1{color:var(--one)}
+.article{display:block}
+.foot{position:absolute;z-index:3;bottom:16px;left:var(--side);right:var(--side);font-size:clamp(16px,1.5vw,18px)}
+.foot>a{text-decoration:none}
+.foot nav{flex-shrink:0}
+.foot>a:hover,.brand:hover,.name:hover b,.stack a:hover{text-decoration:underline}
+blockquote{margin:5vh var(--side);font-size:clamp(24px,5vw,80px)}
+.ready blockquote{position:absolute;width:1px;height:1px;margin:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.stage,.say{position:absolute;inset:0;pointer-events:none}
+.say{z-index:2;font:900 1em/0 var(--serif)}
+.say span{position:absolute;white-space:pre;transform-origin:50% 0}
+.man{position:absolute;pointer-events:auto;display:block;min-width:0;overflow:visible;text-decoration:none}
+.man:focus-visible{outline-offset:-2px}
+.figure{display:block;fill:var(--line);overflow:visible}
+.solo .figure,.figure.solo{fill:var(--one)}
+.skin{fill:var(--skin)}
+.out path{opacity:0}
+.out .skin{opacity:1;fill:var(--ground);stroke:var(--ink);stroke-width:7;stroke-dasharray:26 20}
+.solo.out .skin{stroke:var(--one)}
+.man svg{position:absolute;top:0;pointer-events:none}
+.man path{pointer-events:visiblePainted}
+.man .tag{position:absolute;left:50%;transform:translateX(-50%);writing-mode:vertical-rl;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;font-weight:800;line-height:1.15;opacity:0}
+.man:hover .tag,.man:focus-visible .tag,.man.solo .tag{opacity:1}
+.man.solo .tag{color:var(--one)}
+.out .tag{text-decoration:line-through}
+.note:not(:empty){position:fixed;z-index:4;bottom:0;left:0;right:0;padding:12px var(--side);background:var(--ground);text-align:center}
+@media(prefers-reduced-motion:no-preference){
+  body{transition:background-color .38s,color .38s}
+  .man path{transition:opacity .35s,fill .35s}
+  .man svg{transition:transform .25s}
+  .man:hover svg,.man:focus-visible svg{transform:translateY(-1.4%)}
+  .man .tag{transition:opacity .2s}
+  .say span{transition:transform .7s cubic-bezier(.4,1.5,.5,1)}
+  .lift .man svg,.alone.lift .figure{animation:up 1.1s calc(var(--i,0)*38ms) cubic-bezier(.2,1.25,.4,1) both}
+  .lift .say,.alone.lift .stack{animation:raise 1.25s .1s cubic-bezier(.2,1.3,.4,1) both}
+  .lift .tag{animation:appear .6s 1.3s both}
 }
+@keyframes up{from{transform:translateY(150%)}}
+@keyframes raise{from{transform:translateY(42vh)}}
+@keyframes appear{from{opacity:0}}
 
-/* 멈춘 화면들 */
-.sheet{max-width:34rem;margin:0 auto;padding:calc(var(--bar) + 4rem) 0 9rem}
-.sheet header{text-align:center;padding:0 1.75rem;margin-bottom:4rem;color:var(--soft)}
-.sheet h1{font-family:'Gowun Batang','AppleMyungjo',serif;font-size:2rem;line-height:1.4;color:var(--ink);text-wrap:balance}
-.sheet .lead{font-size:.9375rem;margin-top:1rem;text-wrap:balance}
-.part{margin-bottom:4rem}
-.part>h2{text-align:center;font-size:.875rem;color:var(--dim);margin-bottom:2rem;padding:0 var(--side)}
-.part>p{padding:0 1.75rem;margin-bottom:1rem;color:var(--soft)}
-.last{text-align:center}
-.sheet .name b{display:block;text-wrap:balance;font-size:1.0625rem;line-height:1.7}
-.job article,.job>div>p{color:var(--dim);font-size:.8125rem}
-.person h1{font-family:'Gothic A1',sans-serif;font-weight:600;font-size:2.25rem;letter-spacing:-.02em;margin-top:.3rem}
-.reel{margin-top:1.6rem}.say{text-wrap:balance}
-.reel canvas{display:block;width:min(56vw,16rem);height:auto;margin:1rem auto;border:1px solid var(--dim)}
-.find h1{text-align:center;margin-bottom:3.5rem}
-.find form,.answer,.find noscript{display:block;padding:0 1.75rem}
-.find label{display:block;color:var(--soft)}
-.find form div{display:flex;align-items:flex-end;gap:1rem;border-bottom:1px solid var(--dim)}
-.find form div:focus-within{border-color:var(--ink)}
-.find input{flex:1;min-width:0;min-height:3.25rem;font-size:1.125rem;outline:0}
-.find input::placeholder{color:var(--dim);opacity:1}
-.find button{min-height:3.25rem;min-width:44px}
-.find form p{color:var(--dim);font-size:.8125rem;margin-top:.6rem}
-.answer{text-align:center;margin-top:3.5rem;color:var(--soft)}
-.answer .lead{font-family:'Gowun Batang',serif;font-size:1.25rem;color:var(--ink)}
-.told{margin-bottom:.9rem}.prize .who+.who{margin-top:2.2rem}.prize .who,.prize .empty{margin-bottom:.9rem}
-.job>div>p.empty{font-size:.9375rem;color:var(--soft)}.job>div>p.because,.who p.because{color:var(--ink);font-size:.875rem}
-.job>div>p.how,.part>p.how{color:var(--dim);font-size:.8125rem;line-height:1.65}
-.silent li{margin-bottom:.9rem}.silent b{display:block;font-size:1.0625rem}.silent span{color:var(--soft);font-size:.8125rem}
-.facts{padding:0 1.75rem;text-align:center}.part>p.fact{font-family:'Gowun Batang',serif;font-size:1.1875rem;line-height:1.75;color:var(--ink);padding:0;margin:0 0 .5rem;text-wrap:balance}.facts>p.how{margin-bottom:2.4rem}
-.list .asks{padding:0 1.75rem;text-align:center}.asks li{margin-bottom:1.5rem}.asks span{color:var(--dim);font-size:.8125rem}.asks b{font-family:'Gowun Batang',serif;font-weight:400}
-.part>h2 a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}
-.about .part>h2{color:var(--ink);font-family:'Gowun Batang',serif;font-size:1.25rem;margin-bottom:1rem}
-.about .job{margin-bottom:1.1rem}.about .job+p{margin-top:2rem}.about .job>h3{color:var(--ink);padding-top:0;line-height:1.4rem}.about .job>p{color:var(--soft);line-height:1.7;font-size:.8125rem}
-.about .part>p a:not(.line){padding:.95rem 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.35em}
-.lost{text-align:center}
-@media (max-width:359px){.job{grid-template-columns:31% minmax(0,1fr);--gut:1.1rem;padding-right:.9rem}}
-@media (min-width:700px){.sheet{max-width:38rem}.sheet .job{grid-template-columns:38% minmax(0,1fr)}}
-@media (min-width:700px) and (max-width:899px){.film,.play .scene{max-width:38rem}.job{grid-template-columns:38% minmax(0,1fr)}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-.from{text-align:center;color:var(--dim);font-size:.8125rem;margin-top:3.5rem;padding:0 1.75rem}
-/* 넓은 화면에서는 멈춘 화면도 크레딧과 같은 세로줄에서 시작합니다 */
-@media (min-width:900px){
-.sheet{max-width:none;--axis:41vw;--end:max(5vw,calc(59vw - 36rem));padding-top:calc(var(--bar) + 13vh)}
-.sheet header,.sheet>h1,.part>h2,.part>p,.facts>p.fact,.sheet form,.answer,.sheet noscript,.asks,.list .asks,.from{text-align:left;padding-left:var(--axis);padding-right:var(--end)}
-.sheet header,.find h1{margin-bottom:4.4rem}.facts{padding:0;text-align:left}.last,.lost,.lost .part{text-align:left}
-.sheet h1{font-size:2.6rem;letter-spacing:-.02em}.person h1{font-size:2.9rem;line-height:1.25}
-.sheet .job{grid-template-columns:calc(var(--axis) - var(--gut)) minmax(0,34rem)}
-.sheet .who.big b{font-size:2.1rem;line-height:2.7rem}
-.reel canvas{margin:1rem 0}.sheet .links,.part>h2 a{justify-content:flex-start}
+/* 사람 */
+.alone .stack{margin:1em auto;text-align:center;font-size:clamp(18px,3vw,50px)}
+.stack a{justify-content:center;display:flex;text-decoration:none}
+.alone .figure{height:36%;margin:auto}
+.alone:not(.ready){min-height:100svh;height:auto;padding:1px 0 6em}
+.alone:not(.ready) .figure{height:36svh}
+.alone:not(.ready) .stack{padding:0 var(--side)}
+.alone:not(.ready) h1{margin-right:var(--side)}
+.alone h1{margin-left:var(--side);font-size:clamp(22px,6vw,108px)}
+.alone.ready .figure,.alone.ready h1,.ready .stack,.ready .stack a{margin:0;position:absolute}
+.ready .stack{inset:0;line-height:1.14}
+.ready .stack a{white-space:pre;align-items:flex-end}
+.alone.ready h1{white-space:nowrap;line-height:1}
+.reel:not(:has(.status:empty)){text-align:center;margin-bottom:2em}
+#screen{width:min(100%,38.25vh);height:auto;display:block;margin:1em auto}
+#screen[hidden]{display:none}
+.status a,.status button{margin:0 .5em}
+
+/* 이름과 원글 */
+.sheet{max-width:1080px;padding:6vh var(--side) 0;margin:auto}
+.sheet header,.end{margin:2em auto 3em}
+.sheet header>*+*,.end p+p,.part>p+p,.prize p,.from{margin-top:.75em}
+.sheet h1,.title{font-size:clamp(34px,5.4vw,78px)}
+.lead,.fact{font-size:1.24em}
+.part,.job,.prizes,.then{margin-top:3.2em}
+.part h2{margin-bottom:1em;font-size:1.5em}
+.job{display:grid;grid-template-columns:26% minmax(0,1fr);gap:5%}
+.job h2,.job h3{font-size:1.08em;text-align:right;line-height:1.45;margin-top:.25em}
+.job>*{min-width:0}
+.who+.who{margin-top:2.2em}
+.name,.then a{display:block;min-height:44px;text-decoration:none;padding:.25em 0}
+.name span{display:block;margin-top:.2em}
+.name b,.who>b{font-size:1.4em;line-height:1.25}
+.solo .name b,.then a{font:900 clamp(29px,4.2vw,60px)/1.25 var(--serif)}
+.big .name b{font-size:1.75em}
+.big.solo .name b{font-size:clamp(32px,5vw,68px)}
+.works a{padding:.35em 0}
+.end,.last{padding:2em 0}
+.then a{text-decoration:underline}
+
+/* 찾기와 시상식 */
+.find{text-align:center;max-width:800px}
+.find form{margin:2em 0 1em}
+.field{display:flex;margin-top:.4em;border:2px solid}
+.field input{flex:1;min-width:0;padding:.45em .7em;border:none;background:transparent}
+.field input::placeholder{color:var(--ink);opacity:1}
+.field button{padding:0 .85em;min-width:max-content}
+.holder svg{height:clamp(180px,31vh,340px);margin:0 auto 1em}
+.find .links{justify-content:center}
+.awards{max-width:1440px}
+.prizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4em 4%;text-align:center}
+.prize h2{font-size:clamp(23px,3.3vw,54px);line-height:1.1}
+.prize .figure{height:clamp(168px,19vw,288px);margin:0 auto 1em}
+.prize .name b{font-size:clamp(23px,2.5vw,38px)}
+.pairs a,.silent span{display:flex;justify-content:center}
+.silent li{margin-top:1em}
+.facts .fact{margin-top:2em}
+.asks li+li{margin-top:3em}
+.asks .name b{font-size:clamp(28px,4vw,60px);line-height:1.18}
+.asks canvas{display:block;width:100%;height:clamp(55px,9vw,100px);margin:.2em 0 .5em}
+.about .figure,.lost .figure{height:clamp(165px,35vw,380px);float:right;margin:0 0 1em 5%}
+.about .part{clear:both}
+.about .job{margin-top:1em}
+.about .job+p{margin-top:2em}
+.lost{min-height:60vh}
+@media(min-width:901px){
+  .card{width:auto;margin-right:calc(var(--side) + 12em);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1em}
+  .detail{height:2.8em}
+}
+@media(max-width:900px){
+  .foot,.card{font-size:16px}
+  .foot,.foot nav{gap:0 .75em}
+  .prize h2{font-size:clamp(20px,2.8vw,30px)}
+}
+@media(max-width:699px){
+  body{--side:20px}
+  .carry,.alone{min-height:620px}
+  .mast,.top{margin-top:10px}
+  .top{display:grid;grid-template-columns:1fr auto;gap:0 12px}
+  .q{max-width:100%;word-break:normal}
+  .hint,.back{grid-column:1/-1;position:static;justify-self:end}
+  .card{width:auto}
+  .card .links{gap:0 1em}
+  .foot{bottom:8px;gap:0}
+  .carry .foot{display:block}
+  .carry .foot nav{gap:0;justify-content:space-between}
+  .prizes{grid-template-columns:1fr;gap:4em}
+  .prize h2{font-size:36px}
+  .prize .figure{height:220px}
+  .prize .name b{font-size:30px}
+  .job{grid-template-columns:23% minmax(0,1fr)}
+  .job h2,.job h3{font-size:1em;word-break:normal}
+  .sheet{padding-top:3vh}
+  .about .figure,.lost .figure{height:150px}
+}
+@media(max-width:359px){
+  body{--side:14px;--head:16px}
+  .foot,.card{font-size:14px}
 }

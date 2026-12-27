@@ -1,7 +1,7 @@
 {
   "name": "mandeun-saramdeul",
   "version": "1.0.0",
-  "description": "AI의 대답이 끝나면, 그 말을 먼저 쓴 사람들의 이름이 영화의 끝처럼 올라갑니다",
+  "description": "AI의 대답 한 문장을, 그 글을 먼저 쓴 사람들이 받치고 있습니다",
   "type": "module",
   "license": "MIT",
   "private": true,

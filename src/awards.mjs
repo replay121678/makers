@@ -1,4 +1,4 @@
-// 한 주의 크레딧을 모아 상을 정합니다. 「대답 한 편」은 질문 하나에 AI들이 한 답의 묶음입니다. 부수 효과가 없습니다.
+// 한 주의 명단을 모아 상을 정합니다. 「대답 한 편」은 질문 하나에 AI들이 한 답의 묶음입니다. 부수 효과가 없습니다.
 import { jobOf } from './people.mjs';
 import { peopleOf } from './films.mjs';
 import { josa, pieces, several, toward } from './ko.mjs';
@@ -54,9 +54,9 @@ export function awards(films, { before = null, week = films[0]?.week, all = film
     prize('앙상블상', '글마다 그 글을 읽은 AI의 수를 세고, 같으면 근거가 된 대답의 수를 보았습니다', text, [w => w.ais.size, w => w.films.length], w => w.ais.size > 1,
       '둘 이상의 AI가 함께 읽은 글이 없었습니다', w => `AI ${josa(several(w.ais.size), '이', '가')} 함께 읽었습니다`, 'works'),
     before
-      ? prize('신인상', '지난 크레딧에 없던 블로그와 채널만 놓고 이름이 오른 대답을 세었습니다', makers.filter(p => !before.has(p.person)), [p => p.films.length, p => p.works.size], p => p.films.length > 1,
+      ? prize('신인상', '지난 명단에 없던 블로그와 채널만 놓고 이름이 오른 대답을 세었습니다', makers.filter(p => !before.has(p.person)), [p => p.films.length, p => p.works.size], p => p.films.length > 1,
         '두 편 이상의 대답에 이름이 오른 새 사람이 없었습니다', p => `처음 나와 ${answered(p)}에 이름이 올랐습니다`, 'people')
-      : { name: '신인상', how: '지난 크레딧에 없던 블로그와 채널만 놓고 이름이 오른 대답을 셉니다', none: '첫 크레딧이라 모두가 처음입니다. 다음 주부터 드립니다', winners: [], kind: 'people' },
+      : { name: '신인상', how: '지난 명단에 없던 블로그와 채널만 놓고 이름이 오른 대답을 셉니다', none: '첫 명단이라 모두가 처음입니다. 다음 주부터 드립니다', winners: [], kind: 'people' },
   ];
 
   // 화면에 올릴 대답은 혼자 쓴 글이 많은 것으로 골랐으므로, 사실은 받은 대답 모두에서 셉니다.

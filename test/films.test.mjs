@@ -85,7 +85,7 @@ test('답하지 못한 AI는 목소리에 넣지 않습니다', () => {
   assert.deepEqual(toFilm(r).voices.map(v => v.ai), ['ChatGPT']);
 });
 
-test('숨긴 사람은 크레딧에도 셈에도 없습니다', () => {
+test('숨긴 사람은 명단에도 셈에도 없습니다', () => {
   for (const hide of ['naver/kim', 'https://m.blog.naver.com/Kim/1', 'blog.naver.com/kim']) {
     const film = toFilm(result('q', { a: [N('kim'), N('lee')] }), { hidden: hiddenSet([hide]) });
     assert.deepEqual(peopleOf(film).map(p => p.id), ['lee'], hide);
@@ -132,7 +132,7 @@ test('사실은 고른 대답이 아니라 받은 대답 모두에서 셉니다'
 test('드릴 만한 근거가 없으면 상을 비웁니다', () => {
   const a = awards([toFilm(plants)]);
   assert.deepEqual(a.list.map(x => x.winners.length), [0, 0, 0, 0, 0]);
-  assert.match(a.list[4].none, /첫 크레딧/);
+  assert.match(a.list[4].none, /첫 명단/);
   const many = awards([1, 2].map(n => toFilm(result('q' + n, { a: ['a', 'b', 'c', 'd'].map(x => N('id' + x)) }))));
   assert.match(many.list[0].none, /같은 수가 네 편이라/);
 });
