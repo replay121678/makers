@@ -184,5 +184,8 @@ test('우리말 수와 조사', () => {
   assert.equal(toward('Google'), 'Google로');
   assert.equal(closed('Naver Blog'), false);
   assert.equal(closed('YouTube'), false);
+  // 캠프, 블루호스트, 깃허브처럼 끝소리에 모음이 붙는 이름과 괄호가 딸린 이름입니다.
+  for (const name of ['DataCamp', 'Bluehost', 'Microsoft', 'GitHub', 'Spreadsheet', '엔데버(NDEAVOR) (기업 행사 대행사)', '캔바 (Canva)']) assert.equal(closed(name), false, name);
+  for (const name of ['TickTick', 'Slack', 'WhatsApp', 'Python', 'Reddit', '파이썬 (Python)', '랙돌(Ragdoll)']) assert.equal(closed(name), true, name);
   assert.equal(nextOpen('2026-12-20'), '2027-01-03'); assert.equal(weekday('2027-01-03'), '일요일');
 });
