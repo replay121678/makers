@@ -171,3 +171,12 @@ test('출처를 모두 단 AI에게는 0편이라고 쓰지 않고, 천이 넘�
   assert.equal(silence({ ai: 'Naver AI Briefing', answers: 1114, silent: 0 }), 'Naver AI Briefing은 대답 1,114편에 모두 출처를 달았습니다.');
   assert.equal(silence({ ai: 'Claude Haiku 5.5', answers: 1115, silent: 130 }), 'Claude Haiku 5.5는 대답 1,115편 가운데 130편에 출처를 달지 않았습니다.');
 });
+
+test('마지막 대사는 개인 글쓴이를 셋 이상 인용한 대답에서 먼저 고르고, 거기에 쓸 문장이 없을 때만 다른 대답으로 갑니다', () => {
+  const entities = [{ name: '몬스테라', rank: 1 }], good = '거실에는 몬스테라가 가장 무난합니다.', other = '몬스테라는 초보자가 기르기에 참 좋습니다.';
+  const cites = { a: [], b: [N('kim'), N('lee', 222137800254), N('park', 222137800255)], d: [N('choi', 222137800256)] };
+  const from = text => toFilm(result('q', cites, { entities, text })).line;
+  assert.equal(from({ a: good, b: other, d: good }).ai, 'Gemini');
+  assert.equal(from({ a: good, b: '네.', d: other }).ai, 'Claude');
+  assert.equal(from({ a: good, b: '네.', d: '네.' }).ai, 'ChatGPT');
+});

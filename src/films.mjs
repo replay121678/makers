@@ -36,8 +36,13 @@ export const CHOICE = /하나만|한 곳만|고르라면|꼽으라면|꼽자면|
 const LEAN = /^(?:그리고|또한|또|하지만|그러나|다만|따라서|그래서|이는|이런|이러한|이 |그 |특히|반면|즉|예를 들어|위의?|앞서|참고로|그중)/;
 
 // 마지막 대사: 답 원문에서 그대로 옮길 한 문장. 맞는 문장이 없으면 null입니다.
-export function lastLine(result) {
-  for (const name of namesByVoice(result.responses).slice(0, 8)) { const line = lineAbout(result, name); if (line) return line; }
+// soloBy는 AI마다 인용한 개인 글쓴이의 수입니다. 문장과 그 아래 지문이 같은 대답에서 오도록 셋 이상, 하나 이상, 나머지 차례로 찾습니다.
+export function lastLine(result, soloBy = new Map()) {
+  const names = namesByVoice(result.responses).slice(0, 8), ids = new Map((result.models || []).map(m => [m.model_id, m.name]));
+  for (const least of soloBy.size ? [3, 1, 0] : [0]) {
+    const responses = result.responses.filter(r => (soloBy.get(ids.get(r.model_id) || r.model_id) || 0) >= least);
+    for (const name of names) { const line = lineAbout({ ...result, responses }, name); if (line) return line; }
+  }
   return null;
 }
 
@@ -132,10 +137,11 @@ export function toFilm(result, ctx = {}) {
     // big은 둘 이상의 AI가 같은 글을 읽은 사람입니다. 함께 읽은 AI가 많은 사람, 그다음은 먼저 쓴 사람이 앞에 옵니다.
     people: [...people.values()].filter(p => p.job === j.name).map(p => ({ ...p, big: p.works.some(w => w.ais.length > 1) })).sort((a, b) => b.big - a.big || b.ais.length - a.ais.length || first(a) - first(b)),
   })).filter(j => j.people.length);
-  const all = [...works.values()], q = result.question;
+  const all = [...works.values()], q = result.question, soloBy = new Map();
+  for (const p of people.values()) if (p.person && jobOf(p.job).solo) for (const ai of p.ais) soloBy.set(ai, (soloBy.get(ai) || 0) + 1);
   return {
     slug: q.slug, question: q.text, categories: q.categories || [], week: result.week_start, test,
-    line: lastLine(hidden.size ? {...result,responses:result.responses.filter(r=>!r.omitLine)} : result), credits,
+    line: lastLine(hidden.size ? {...result,responses:result.responses.filter(r=>!r.omitLine)} : result, soloBy), credits,
     voices: [...voices.filter(v => !v.silent), ...voices.filter(v => v.silent)],
     works: all.length, solo: [...people.values()].reduce((n,p) => n + (p.person && jobOf(p.job).solo ? p.works.length : 0),0),
   };

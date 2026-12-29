@@ -83,7 +83,7 @@ export function filmPage(site, film, {next} = {}) {
   const title = line?.text.match(/《([가-힣 ]{2,6})》/)?.[1] || line?.name;
   const letters = title?.replaceAll(' ','') || '';
   const press = shown.length === 3 && /^(?:[가-힣]{3}|[가-힣]{2}의[가-힣])$/.test(letters);
-  const caption = line ? `${esc(line.ai)}의 대답에서 한 문장을 옮겼습니다.` : '옮길 문장이 없어 질문을 실었습니다.';
+  const caption = line ? `${esc(line.ai)}의 대답에서 한 문장을 옮겼습니다.${cited.length ? ' 아래는 이 대답이 인용한 글쓴이의 지문입니다.' : ''}` : '옮길 문장이 없어 질문을 실었습니다.';
   const body = `<section class="scene"><h1>${prompt}</h1>
 <blockquote>${esc(titleOf(film))}</blockquote>
 <p>${caption}</p>

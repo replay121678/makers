@@ -181,6 +181,8 @@ img[data-portrait]:not([src]){visibility:hidden}
 .night .bar{border-color:var(--rule)}
 .vacant h1{margin:0 0 30px;color:var(--paper)}
 .vacant h2{color:var(--accent)}
+.vacant .suggestions b{font:900 26px/1.4 var(--title)}
+.vacant .copy{padding:6px 0;border:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
 .vacant li::before{content:"";height:36px;width:29px;transform:rotate(-17deg);border:1px dashed #e79874;border-radius:50%}
 .about canvas{float:right;width:22%;margin-left:14px}
 .lost{min-height:73svh}
