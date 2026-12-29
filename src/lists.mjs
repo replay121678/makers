@@ -17,6 +17,7 @@ function groupBy(rows, key) {
 const seeds = f => writers(f).map(p=>seedOf(p.person).toString(36)).join(',');
 const cluster = f => `<canvas data-row="${seeds(f)}" width="220" height="200" aria-hidden="true"></canvas>`;
 const label = f => `AI의 대답 ${f.voices.length}편에 ${writers(f).length}명의 개인 글이 인용됐습니다.`;
+export const silence = s => `${josa(s.ai,'은','는')} 대답 ${num(s.answers)}편${s.silent ? ` 가운데 ${num(s.silent)}편에 출처를 달지 않았습니다` : '에 모두 출처를 달았습니다'}.`;
 export function listPage(site, { films, category }) {
   const name = category ? categoryName(site,category) : '질문 밭';
   const week = films.reduce((d,f)=>f.week>d ? f.week : d, films[0]?.week || site.week);
@@ -66,7 +67,7 @@ ${cover ? '<h2>불린 이름</h2>' : '<h1>불린 이름</h1>'}
 ${orgs.length ? `<p>가장 자주 불린 곳을 여섯 곳까지 실었습니다. 각 이름 아래에 그 이름이 나온 대답 하나를 붙였습니다.</p><ul>${orgs.map(o=>`<li><b>${esc(o.name)} · ${o.count}편</b><br><a href="${filmPath(o)}">${esc(o.ai)} · ${esc(o.question)} →</a> ${out(questionPage(o),'GenRank.com')}</li>`).join('')}</ul>`:''}
 ${facts.map(f=>`<section class="part" id="${f.id}"><h2>${esc(f.headline)}.</h2><p>${esc(f.how)}.</p><ul class="proof">${evidence(f).map(x=>proof(x,f.id)).join('')}</ul></section>`).join('')}
 ${facts.length || orgs.length ? '' : '<p>이번 주에는 근거를 모아 보여 드릴 만한 사실이 아직 없습니다.</p>'}</div>`;
-  return page(site,{path:'/found/',here:'found',title:'불린 이름 | 만든 사람들',desc:`${longDay(site.week)}에 측정한 AI 대답 ${stats.answers}편을 살폈습니다. ${names}`,body,scripts:['marks']});
+  return page(site,{path:'/found/',here:'found',title:'불린 이름 | 만든 사람들',desc:`${longDay(site.week)}에 측정한 AI 대답 ${num(stats.answers)}편을 살폈습니다. ${names}`,body,scripts:['marks']});
 }
 
 export function awardsPage(site, a, weeks, latest = false) {
@@ -74,7 +75,7 @@ export function awardsPage(site, a, weeks, latest = false) {
   const body = `<section class="week"><p>${longDay(a.week)} 측정</p><h1>${latest?'이번':'이'} 주에 가장 많이 찍힌 지문</h1>
 <p>질문 ${num(a.questions)}개에서 글쓴이 ${num(a.total)}명의 개인 글을 찾았습니다. 한 질문에서 같은 사람은 한 번만 셌습니다.</p>
 <div class="leaders">${a.leaders.map(p=>`<a href="${personPath(p.person)}">${mark(site.people.get(p.person),210)}<b>${esc(p.name)}</b><span>질문 ${p.films.length}개에 글 ${p.articles.size}편이 인용됐습니다.</span></a>`).join('') || '<p>이 주에는 개인 글이 인용되지 않았습니다.</p>'}</div>
-${source(a.week)}</section><div class="sheet"><h2>출처를 밝히지 않은 대답</h2>${a.silent.map(s=>`<p>${esc(josa(s.ai,'은','는'))} 대답 ${s.answers}편 가운데 ${s.silent}편에 출처를 달지 않았습니다.</p>`).join('')}<a href="/found/">불린 이름 보기</a>
+${source(a.week)}</section><div class="sheet"><h2>출처를 밝히지 않은 대답</h2>${a.silent.map(s=>`<p>${esc(silence(s))}</p>`).join('')}<a href="/found/">불린 이름 보기</a>
 <h2>다른 측정 기록</h2>${weeks.filter(w=>latest || w!==a.week).map(w=>`<a href="/awards/${w}/">${longDay(w)} 기록</a>`).join('')}</div>`;
   return page(site,{path,here:'awards',week:a.week,title:`${latest?'이번 주':longDay(a.week)}에 가장 많이 찍힌 지문 | 만든 사람들`,desc:`${latest?'이번 주인 ':''}${longDay(a.week)}에 가장 많은 질문에서 인용된 글쓴이와 그 글을 모았습니다.`,body,scripts:['portraits']});
 }

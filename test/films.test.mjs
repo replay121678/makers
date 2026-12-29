@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hiddenSet, lastLine, peopleOf, sentences, toFilm, topName } from '../src/films.mjs';
 import { frequent } from '../src/awards.mjs';
+import { silence } from '../src/lists.mjs';
 import { fits, jobCount, pick } from '../src/pick.mjs';
 import { splitTitle } from '../src/people.mjs';
 import { closed, count, nextOpen, pieces, readBy, toward, weekday } from '../src/ko.mjs';
@@ -164,4 +165,9 @@ test('우리말 수와 조사', () => {
   for (const name of ['DataCamp', 'Bluehost', 'Microsoft', 'GitHub', 'Spreadsheet', '엔데버(NDEAVOR) (기업 행사 대행사)', '캔바 (Canva)']) assert.equal(closed(name), false, name);
   for (const name of ['TickTick', 'Slack', 'WhatsApp', 'Python', 'Reddit', '파이썬 (Python)', '랙돌(Ragdoll)']) assert.equal(closed(name), true, name);
   assert.equal(nextOpen('2026-12-20'), '2027-01-03'); assert.equal(weekday('2027-01-03'), '일요일');
+});
+
+test('출처를 모두 단 AI에게는 0편이라고 쓰지 않고, 천이 넘는 수에는 쉼표를 넣는다', () => {
+  assert.equal(silence({ ai: 'Naver AI Briefing', answers: 1114, silent: 0 }), 'Naver AI Briefing은 대답 1,114편에 모두 출처를 달았습니다.');
+  assert.equal(silence({ ai: 'Claude Haiku 5.5', answers: 1115, silent: 130 }), 'Claude Haiku 5.5는 대답 1,115편 가운데 130편에 출처를 달지 않았습니다.');
 });
