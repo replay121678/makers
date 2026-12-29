@@ -6,7 +6,7 @@ import './copy.js';
 const form = document.querySelector('#find'), box = form.elements.q;
 const answer = document.querySelector('.answer'), preview = document.querySelector('#sample');
 const home = new URL('..', import.meta.url).pathname;
-const path = key => home+'p/'+key.split('/').map(encodeURIComponent).join('/')+'/';
+const path = (key,route) => route ? home+route.slice(1) : home+'p/'+key.split('/').map(encodeURIComponent).join('/')+'/';
 const node = (tag, text, attrs = {}) => Object.assign(document.createElement(tag), {textContent:text}, attrs);
 let query = 0, frame;
 function say(...items) {
@@ -36,14 +36,17 @@ async function search(text) {
     }
     if (found.size === 1) {
       say(node('p','찾았습니다.'));
-      location.href = path([...found.keys()][0]);
+      const [key,,,,route] = found.values().next().value;
+      location.href = path(key,route);
       return;
     }
     if (found.size) {
       const list = node('ul','');
-      for (const [key,name,where] of found.values()) {
+      for (const [key,name,where,,route] of found.values()) {
         const li = node('li','');
-        li.append(node('a',`${name} · ${where || key.split('/')[1]}`,{href:path(key)}));
+        const id = key.slice(key.indexOf('/')+1);
+        const label = [name,where,id !== name ? id : ''].filter(Boolean).join(' · ');
+        li.append(node('a',label,{href:path(key,route)}));
         list.append(li);
       }
       return say(node('h2','같은 이름이 여럿 있습니다.'),list);

@@ -1,5 +1,7 @@
 // 색인 PNG. 각 줄의 첫 바이트는 필터 0, 그 뒤 한 바이트에 두 화소가 들어갑니다.
 import * as zlib from 'node:zlib';
+import { promisify } from 'node:util';
+const compress = promisify(zlib.deflate);
 
 // Node 20에는 zlib.crc32가 없습니다.
 const crcTable = Uint32Array.from({length:256}, (_, n) => {
@@ -24,7 +26,7 @@ function chunk(type, data) {
 const signature = Buffer.from([137,80,78,71,13,10,26,10]);
 const end = chunk('IEND', Buffer.alloc(0));
 
-export function indexedPNG(width, height, palette, pixels) {
+export async function indexedPNG(width, height, palette, pixels) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width);
   header.writeUInt32BE(height, 4);
@@ -39,5 +41,5 @@ export function indexedPNG(width, height, palette, pixels) {
     if (width%2) rows[at++] = pixels[start+width-1]<<4;
   }
   return Buffer.concat([signature, chunk('IHDR', header), chunk('PLTE', palette),
-    chunk('IDAT', zlib.deflateSync(rows)), end]);
+    chunk('IDAT', await compress(rows)), end]);
 }

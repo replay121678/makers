@@ -2,6 +2,8 @@
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { component } from './paths.mjs';
+
 const BASE = 'https://www.genrank.com/api/v2';
 
 export class QuotaSpent extends Error { constructor(message) { super(message); this.name = 'QuotaSpent'; } }
@@ -60,6 +62,12 @@ export class Meter {
   }
 }
 
+// 주간 발행에는 요청한 주와 질문에 실제로 돌아온 정상 답이 필요합니다.
+export function answered(r, week, slug) {
+  return r?.week_start === week && !r.retry && r.question?.slug === slug && !!r.question.text?.trim() &&
+    Array.isArray(r.responses) && r.responses.some(a => a.status === 'ok' && a.response_text?.trim());
+}
+
 export function createClient({ key = process.env.GENRANK_API_KEY, dir = 'data', fetch = globalThis.fetch, meter, sleep = ms => new Promise(r => setTimeout(r, ms)), timeout = 25000, tries = 4, log = () => {} } = {}) {
   if (!key) throw new Error('GENRANK_API_KEY가 없습니다. https://www.genrank.com/api-key 에서 받은 키를 환경 변수로 넣어 주십시오');
   meter ??= new Meter({ file: join(dir, 'quota.json'), sleep });
@@ -93,10 +101,11 @@ export function createClient({ key = process.env.GENRANK_API_KEY, dir = 'data', 
   }
 
   // 한 번 받은 것은 다시 받지 않습니다.
-  async function kept(week, name, load) {
+  async function kept(week, name, load, valid = Boolean) {
     const file = join(dir, 'raw', week, name + '.json'), have = await readJson(file);
-    if (have) return have;
+    if (have && valid(have)) return have;
     const got = await load();
+    if (!valid(got)) return got;
     await writeJson(file, got);
     return got;
   }
@@ -109,29 +118,35 @@ export function createClient({ key = process.env.GENRANK_API_KEY, dir = 'data', 
       return [...new Set(runs.filter(r => r.status === 'completed' && (r.scope ?? 'national') === 'national').map(r => r.week_start))].sort().reverse();
     },
     // 여러 질문의 답. 이미 받은 것은 빼고, 몫이 다하면 받은 데까지만 둡니다.
-    async results(week, slugs, { size = 10, onSave = () => {} } = {}) {
+    async results(week, slugs, { size = 10, onSave = () => {}, requireAnswers = false } = {}) {
       const todo = [];
-      for (const slug of slugs) if (!await readJson(join(dir, 'raw', week, 'q', slug + '.json'))) todo.push(slug);
-      let saved = 0;
+      for (const slug of slugs) {
+        const have = await readJson(join(dir, 'raw', week, 'q', component(slug) + '.json'));
+        if (!have || (requireAnswers && !answered(have, week, slug))) todo.push(slug);
+      }
+      let saved = 0, missing = 0;
       while (todo.length) {
         const room = Math.min(size, await meter.left());
-        if (!room) return { saved, left: todo.length };
+        if (!room) return { saved, left: missing + todo.length };
         const some = todo.splice(0, room);
         let body;
         try { body = await get('/questions/results', { slugs: some.join(',') }, some.length); } catch (e) {
-          if (e.name === 'QuotaSpent') return { saved, left: todo.length + some.length };
+          if (e.name === 'QuotaSpent') return { saved, left: missing + todo.length + some.length };
           throw e;
         }
+        const absent = new Set(some);
         for (const r of body.results || []) {
-          if (r.week_start !== week) continue;
-          await writeJson(join(dir, 'raw', week, 'q', r.question.slug + '.json'), r);
+          const slug = r.question?.slug;
+          if (r.week_start !== week || !absent.has(slug) || (requireAnswers && !answered(r, week, slug))) continue;
+          absent.delete(slug);
+          await writeJson(join(dir, 'raw', week, 'q', component(r.question.slug) + '.json'), r);
           saved++; onSave(r);
         }
-        const got = new Set((body.results || []).filter(r => r.week_start === week).map(r => r.question.slug));
+        if (requireAnswers) { missing += absent.size; continue; }
         // 이 주에 재지 않은 질문도 적어 두어 다시 묻지 않습니다.
-        for (const slug of some) if (!got.has(slug)) await writeJson(join(dir, 'raw', week, 'q', slug + '.json'), { missing: true });
+        for (const slug of absent) await writeJson(join(dir, 'raw', week, 'q', component(slug) + '.json'), { missing: true });
       }
-      return { saved, left: 0 };
+      return { saved, left: missing };
     },
   };
 }

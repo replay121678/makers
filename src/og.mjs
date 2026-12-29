@@ -7,6 +7,7 @@ import { jobOf } from './people.mjs';
 import { seedOf, ridges, selectRidges } from '../site/print.js';
 import { drawStrokes, strokeSVG } from './strokes.mjs';
 import { drawText, lettering, resvg, textSVG } from './lettering.mjs';
+import { eachFile } from './size.mjs';
 import { indexedPNG } from './png.mjs';
 import { proofWall, wallSVG } from './wall.mjs';
 
@@ -104,18 +105,37 @@ export async function artwork({dir, fonts, webkit, png, wallNames, put}) {
 
   async function cards(jobs) {
     const style = hash(engine+curves+await version('./og.mjs','./strokes.mjs','./lettering.mjs','./png.mjs'));
-    const pending = [];
+    const pending = [], cached = [];
     // 먼저 원고를 대조합니다. 맞으면 결을 계산하거나 글꼴을 열 필요가 없습니다.
     for (const [path,card] of jobs) {
       const name = hash(style+JSON.stringify(card))+'.png';
       if (png && cache.has(name)) {
-        put(path,await readFile(join(dir,name)));
-        stats.reused++;
+        cached.push([path,join(dir,name)]);
       } else pending.push({...card,name,path});
     }
+    await eachFile(cached,async ([path,file])=>{
+      put(path,await readFile(file),file);
+      stats.reused++;
+    });
     if (!pending.length) return;
     pending.sort((a,b)=>a.seed-b.seed);
-    let previous, paths;
+    // 압축과 저장을 기다리는 동안 다음 장을 그리되 한꺼번에 여덟 장까지만 둡니다.
+    const batch = [], saving = new Set();
+    let failure, previous, paths;
+    function queue(file, bytes, path) {
+      const save = !saving.has(file);
+      saving.add(file);
+      batch.push(Promise.resolve(bytes).then(async b=>{
+        if (save) await store(file,b);
+        if (path) put(path,b,file);
+      }).catch(e=>{ failure ??= e; }));
+    }
+    async function flush() {
+      await Promise.all(batch);
+      batch.length = 0;
+      saving.clear();
+      if (failure) throw failure;
+    }
     async function draw(card) {
       if (previous !== card.seed) {
         const file = curves+'-'+card.seed+'.deflate';
@@ -123,7 +143,7 @@ export async function artwork({dir, fonts, webkit, png, wallNames, put}) {
         else {
           paths = ridges(card.seed,Infinity);
           stats.seeds++;
-          if (png) await store(join(dir,file),deflateSync(JSON.stringify(paths)));
+          if (png) queue(join(dir,file),deflateSync(JSON.stringify(paths)));
         }
         previous = card.seed;
       }
@@ -132,13 +152,17 @@ export async function artwork({dir, fonts, webkit, png, wallNames, put}) {
         const pixels = Buffer.alloc(1200*630);
         drawText(pixels,card.lines);
         drawStrokes(pixels,selected);
+        const file = join(dir,card.name);
         const bytes = indexedPNG(1200,630,card.dark?dark:light,pixels);
-        await store(join(dir,card.name),bytes);
-        put(card.path,bytes);
+        queue(file,bytes,card.path);
+        if (batch.length>=8) await flush();
       } else put(card.path,Buffer.from(cardSVG(card,selected)));
       stats.rendered++;
     }
-    if (png) await lettering(pending,fonts,webkit,draw);
+    if (png) {
+      try { await lettering(pending,fonts,webkit,draw); }
+      finally { await flush(); }
+    }
     else for (const card of pending) await draw(card);
   }
   return {wall:await wall(),cards,stats};

@@ -15,13 +15,20 @@ export async function pipeWebKit(scale) {
   })
   await once(child,'spawn')
   let next=0, buffer='', pageProxyId, targetId
-  const pending = new Map()
+  const pending = new Map(), targets = new Map()
+  let onTarget
   function receive(packet) {
     const {id, result, error, method, params} = packet
     if (method==='Target.dispatchMessageFromTarget') return receive(JSON.parse(params.message))
     if (method==='Target.targetCreated') {
       const info=params.targetInfo
-      if (info.type==='page') targetId=info.targetId
+      if (info.type==='page') {
+        targets.set(packet.pageProxyId,info.targetId)
+        if (packet.pageProxyId===pageProxyId) {
+          targetId=info.targetId
+          onTarget?.()
+        }
+      }
       if (info.isPaused) send('Target.resume',{targetId:info.targetId},packet.pageProxyId)
     }
     if (pending.has(id)) {
@@ -37,15 +44,25 @@ export async function pipeWebKit(scale) {
     buffer=messages.pop()
     for (const message of messages) receive(JSON.parse(message))
   })
+  let exited
+  child.once('exit',(code,signal)=>{
+    exited=Error('WebKit 종료 '+(signal ?? code))
+    for(const [id,{label}] of pending) {
+      if (label==='Playwright.close' && code===0) receive({id})
+      else receive({id,error:exited})
+    }
+  })
   function send(method,params={},proxy) {
+    if (exited) return Promise.reject(exited)
     const id=++next
     const reply=new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(Error('Timeout '+method)),60000)
+      const timer=setTimeout(()=>{pending.delete(id); reject(Error('Timeout '+method))},60000)
       pending.set(id,{resolve,reject,timer,label:method})
     })
     const packet={id,method,params}
     if (proxy==='inside') {
       send('Target.sendMessageToTarget',{targetId,message:JSON.stringify(packet)}, pageProxyId)
+        .catch(error=>receive({id,error}))
     } else {
       child.stdio[3].write(JSON.stringify({...packet,pageProxyId:proxy})+'\0')
     }
@@ -69,6 +86,12 @@ export async function pipeWebKit(scale) {
       height=options.height || 800
       if (pageProxyId) await send('Target.close',{targetId,runBeforeUnload:false},pageProxyId)
       ;({pageProxyId}=await send('Playwright.createPage',{browserContextId}))
+      // createPage 응답과 targetCreated 통지는 어느 쪽이든 먼저 올 수 있습니다.
+      targetId=targets.get(pageProxyId)
+      if (!targetId) await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{onTarget=null; reject(Error('Timeout Target.targetCreated'))},60000)
+        onTarget=()=>{clearTimeout(timer); onTarget=null; resolve()}
+      })
       await send('Emulation.setDeviceMetricsOverride',{width,height,fixedLayout:false,deviceScaleFactor:scale},pageProxyId)
       if (options.noJS) await send('Emulation.setJavaScriptEnabled',{enabled:false},pageProxyId)
       await page('Page.enable')

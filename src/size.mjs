@@ -39,12 +39,23 @@ export function checkSize(folders, warn = console.warn) {
   return bytes;
 }
 
+function addBytes(folders, path, size) {
+  const name = path.slice(0,path.indexOf('/',1)+1) || '/';
+  folders.set(name,(folders.get(name)||0)+size);
+}
+
+export function checkPlanned(files) {
+  const folders = new Map();
+  for (const [path,size] of files) addBytes(folders,path,size);
+  // 경고는 실제 발행 폴더를 잰 뒤 한 번만 냅니다.
+  return checkSize(folders,()=>{});
+}
+
 export async function measureSite(root, warn) {
   const paths = await fileList(root), folders = new Map();
   await eachFile(paths,async path=>{
     const {size} = await stat(join(root,path));
-    const name = path.slice(0,path.indexOf('/',1)+1) || '/';
-    folders.set(name,(folders.get(name)||0)+size);
+    addBytes(folders,path,size);
   });
   return {bytes:checkSize(folders,warn), files:paths.length, folders:Object.fromEntries(folders)};
 }

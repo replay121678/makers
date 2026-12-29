@@ -55,7 +55,7 @@ export function large() {
 // 매주 같은 질문을 다시 하되 글쓴이와 다른 출처는 모두 새 주소를 줍니다.
 export function growing(n = 1) {
   const source = many([]);
-  for (const [w,week] of ['2026-12-06','2026-12-13','2026-12-20'].slice(0,n).entries()) {
+  for (const [w,week] of ['2026-12-06','2026-12-13','2026-12-20','2026-12-27'].slice(0,n).entries()) {
     const results = Array.from({length:1100},(_,q)=>{
       const i = q%ASKS.length;
       const responses = MODELS.map(({model_id})=>({

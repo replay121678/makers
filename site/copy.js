@@ -2,8 +2,12 @@ const category = new URLSearchParams(location.search).get('c');
 for (const group of document.querySelectorAll('[data-category]')) {
   if (group.dataset.category === category) group.parentNode.prepend(group);
 }
-document.querySelector('#none')?.content.querySelectorAll('button.copy').forEach(b=>b.hidden=false);
-for (const b of document.querySelectorAll('button.copy')) b.hidden=false;
+function enable(button) {
+  button.ariaLabel = button.textContent+' · '+button.closest('li').querySelector('a').textContent;
+  button.hidden = false;
+}
+document.querySelector('#none')?.content.querySelectorAll('button.copy').forEach(enable);
+for (const b of document.querySelectorAll('button.copy')) enable(b);
 document.addEventListener('change',e=>{
   if (e.target.matches('.choices')) {
     for (const section of e.target.closest('.writer,.part,.answer').querySelectorAll('[data-field]')) section.hidden = section.dataset.field !== e.target.value;
@@ -28,4 +32,5 @@ document.addEventListener('click',async e=>{
     field.select();
     button.textContent = '복사할 글을 선택했습니다.';
   }
+  button.ariaLabel = button.textContent+' · '+link.textContent;
 });

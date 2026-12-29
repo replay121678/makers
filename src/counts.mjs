@@ -2,7 +2,7 @@ import { credit } from './films.mjs';
 import { jobOf } from './people.mjs';
 
 // 인용 주소와 대답 본문은 구분합니다. 한 대답 안에서 같은 이름은 한 번만 셉니다.
-const bodyOf = r => (r.response_text || '').replace(/https?:\/\/[^\s)]+/gi, ' ').toLowerCase();
+const words = text => text.toLowerCase().split(/[^a-z0-9가-힣_.-]+/u).map(word => word.replace(/[.]+$/, ''));
 
 // 글쓴이와 회사를 같은 잣대로 셉니다. 대답이 출처로 쓴 곳의 이름이 그 대답의 글에도 나올 때만 불린 것입니다.
 // 주소와 링크 글에만 나온 이름은 빼고, 영어 이름은 대소문자까지 같은 온전한 낱말일 때만 셉니다. TIME이나 Make가 보통 낱말에 걸리지 않게 합니다.
@@ -23,7 +23,7 @@ export function measure(results, ctx) {
     for (const r of responses) {
       if (r.status !== 'ok') continue;
       answers++;
-      const ai = names.get(r.model_id) || r.model_id, body = bodyOf(r), text = plain(r.response_text);
+      const ai = names.get(r.model_id) || r.model_id, text = plain(r.response_text), body = words(text);
       ais.add(ai);
       const orgs = new Map(), works = new Set();
       let found = false;
@@ -36,7 +36,7 @@ export function measure(results, ctx) {
         works.add(p.work);
         wall.set(p.person, p.name);
         const id = p.id.toLowerCase().replace(/^@/, '');
-        if (id && body.split(/[^a-z0-9가-힣_.-]+/u).some(word => word.replace(/[.]+$/, '') === id ||
+        if (id && body.some(word => word === id ||
           ['의','은','는','이','가','을','를','님'].some(end => word === id + end))) {
           called.add(p.person);
           found = true;

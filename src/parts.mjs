@@ -4,8 +4,13 @@ import { branch } from './found.mjs';
 export { esc };
 export const num = n => n.toLocaleString('ko-KR');
 export const HOME = 'https://www.genrank.com/ko-kr';
-export const filmPath = f => `/q/${encodeURIComponent(f.slug)}/`;
-export const personPath = key => `/p/${key.split('/').map(encodeURIComponent).join('/')}/`;
+const route = (site,prefix,id) => site?.route?.(prefix,id) ?? prefix+encodeURIComponent(id)+'/';
+export const filmPath = (f,site) => route(site,'/q/',f.slug);
+export const categoryPath = (key,site) => route(site,'/c/',key);
+export const personPath = (key,site) => {
+  const at = key.indexOf('/');
+  return route(site,'/p/'+key.slice(0,at)+'/',key.slice(at+1));
+};
 export const safeJSON = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 export const out = (url, text, cls = '') => `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
 export const source = (week, url = HOME) => out(url, `${longDay(week)} 측정, 출처: GenRank.com`, 'source');
@@ -32,7 +37,7 @@ export function related(site, empty, fields = []) {
   if (!ordered.length) return '<p>이 분야에는 이번 주에 지문이 없는 질문이 없습니다.</p><a href="/empty/">다른 분야 보기</a>';
   return `<h3>아직 지문이 없는 질문입니다.</h3>
 ${ordered.length > 1 ? `<label>분야 선택 <select class="choices">${ordered.map(([k]) => `<option value="${esc(k)}">${categoryName(site,k)}</option>`).join('')}</select></label>` : `<p>${categoryName(site,current)} 분야에서 골랐습니다.</p>`}
-${ordered.map(([key, films]) => `<div data-field="${esc(key)}"${key === current ? '' : ' hidden'}><ul class="suggestions">${films.map(f => `<li><a href="${filmPath(f)}">${esc(f.question)}</a>${copy}</li>`).join('')}</ul>
+${ordered.map(([key, films]) => `<div data-field="${esc(key)}"${key === current ? '' : ' hidden'}><ul class="suggestions">${films.map(f => `<li><a href="${filmPath(f,site)}">${esc(f.question)}</a>${copy}</li>`).join('')}</ul>
 <a href="/empty/?c=${encodeURIComponent(key)}">이 분야의 질문 모두 보기</a></div>`).join('')}`;
 }
 export function searchForm(site) {

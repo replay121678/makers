@@ -34,7 +34,6 @@ export function createNames({ store = {}, years = {}, pairs = [], fetch = global
     return { name };
   }
   async function blog(credit) {
-    if (!naver.id || !naver.secret) return null;
     const query = credit.title || credit.id;
     const res = await fetch(`https://openapi.naver.com/v1/search/blog.json?display=30&query=${encodeURIComponent(query)}`, { headers: { 'x-naver-client-id': naver.id, 'x-naver-client-secret': naver.secret }, signal: AbortSignal.timeout(10000) });
     if (!res.ok) return null;
@@ -51,7 +50,7 @@ export function createNames({ store = {}, years = {}, pairs = [], fetch = global
     return found;
   }
 
-  const ways = { youtube, tistory, naver: blog };
+  const ways = { youtube, tistory, naver: naver.id && naver.secret && blog };
   const open = t => { try { return decodeURIComponent(t); } catch { return t; } };
   return {
     store, years, pairs,

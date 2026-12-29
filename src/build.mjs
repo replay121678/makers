@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readJson, writeJson } from './genrank.mjs';
+import { answered, readJson, writeJson } from './genrank.mjs';
 import { hiddenSet, toFilm, visibleResults } from './films.mjs';
 import { discoveries, empties, evidence } from './found.mjs';
 import { frequent } from './awards.mjs';
@@ -18,19 +18,37 @@ import { describePerson, filmPage, filmPath, findPage, homePage, personPage, per
 import { printFonts, webFonts, proofFonts } from './fonts.mjs';
 import { artwork, layout } from './og.mjs';
 import { measure } from './counts.mjs';
-import { eachFile, fileList, measureSite } from './size.mjs';
+import { Output } from './output.mjs';
+import { routes } from './paths.mjs';
+import { categoryPath } from './parts.mjs';
+import { checkPlanned, eachFile, fileList, measureSite } from './size.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
+async function entries(dir) {
+  try { return await readdir(dir); }
+  catch (e) { if (e.code === 'ENOENT') return []; throw e; }
+}
+
 // 받아 둔 주를 모두 읽습니다. 새 주가 앞에 옵니다.
 export async function loadReal(data) {
-  const names = await readdir(join(data, 'raw')).catch(() => []), weeks = [];
+  const names = await entries(join(data, 'raw')), weeks = [];
+  let pending;
   for (const week of names.filter(n => /^\d{4}-\d\d-\d\d$/.test(n)).sort().reverse()) {
-    const files = await readdir(join(data, 'raw', week, 'q')).catch(() => []), results = [];
-    for (const f of files.sort()) { const r = await readJson(join(data, 'raw', week, 'q', f)); if (r?.responses) results.push(r); }
-    if (results.length) weeks.push({ week, results });
+    const files = await entries(join(data, 'raw', week, 'q')), results = [];
+    for (const f of files.filter(f => f.endsWith('.json')).sort()) { const r = await readJson(join(data, 'raw', week, 'q', f)); if (r?.responses) results.push(r); }
+    const selected = await readJson(join(data,'raw',week,'selection.json'));
+    if (selected) {
+      const bySlug = new Map(results.map(r => [r.question.slug,r]));
+      if (!selected.length || !selected.every(slug => answered(bySlug.get(slug),week,slug))) {
+        if (!weeks.length) pending ??= week;
+        continue;
+      }
+      const wanted = new Set(selected);
+      weeks.push({week,results:results.filter(r => wanted.has(r.question.slug))});
+    } else if (results.length) weeks.push({ week, results });
   }
-  return { weeks, names: await readJson(join(data, 'names.json'), {}), years: await readJson(join(data, 'years.json'), {}), pairs: await readJson(join(data, 'pairs.json'), []), categories: await readJson(join(data, 'categories.json'), {}) };
+  return { weeks, pending, names: await readJson(join(data, 'names.json'), {}), years: await readJson(join(data, 'years.json'), {}), pairs: await readJson(join(data, 'pairs.json'), []), categories: await readJson(join(data, 'categories.json'), {}) };
 }
 export async function loadFixture(root = ROOT) {
   const one = await readJson(join(root, 'fixture/plants.json')), extra = await readJson(join(root, 'fixture/extra.json'));
@@ -38,13 +56,14 @@ export async function loadFixture(root = ROOT) {
 }
 
 // 자료 → 화면에 올릴 것. 파일을 쓰지 않습니다.
-export function plan({ weeks, names, years, pairs, categories, test = false }, { hidden = [], max = Infinity, kept = {} } = {}) {
+export function plan({ weeks, pending, names, years, pairs, categories, test = false }, { hidden = [], max = Infinity, kept = {} } = {}) {
+  if (pending) throw new Error(`${pending} 주의 자료가 미완성입니다`);
   const ctx = { names, years, pairs: Object.assign([...pairs], { clean: cleanPairs(pairs) }), hidden: hiddenSet(hidden), test };
   const seasons = weeks.map(({ week, results }) => ({ week, ...pick(results.map(r => toFilm(r, ctx)), { max }) })).filter(s => s.films.length);
-  if (!seasons.length) throw new Error('이름을 올릴 대답이 하나도 없습니다');
+  if (!seasons.length || seasons[0].week !== weeks[0].week) throw new Error('이번 주에 이름을 올릴 대답이 하나도 없습니다');
   const [current] = seasons, { week, all } = current;
   const results = visibleResults(weeks.find(w => w.week === week).results, ctx);
-  const facts = measure(results, ctx), found = discoveries({ results, films: all }), empty = empties(all);
+  let facts = measure(results, ctx), found = discoveries({ results, films: all }), empty = empties(all);
   const linked = new Set([...empty, ...facts.orgs.slice(0,6), ...found.flatMap(evidence)].map(f => f.slug));
   // 고른 것이 바뀌어도 한 번 공개한 질문은 그 주의 자료로 계속 올립니다.
   for (const s of seasons) {
@@ -52,6 +71,13 @@ export function plan({ weeks, names, years, pairs, categories, test = false }, {
     s.shown = s.films.concat(s.all.filter(f => !picked.has(f) && (max >= s.all.length || more.has(f.slug) || (s === current && linked.has(f.slug)))));
   }
   const published = current.shown, films = new Map(), people = new Map();
+  // 첫 후보를 고른 뒤에는 실제로 열 수 있는 명단과 같은 범위에서 다시 셉니다.
+  if (published.length !== all.length) {
+    const visible = new Set(published.map(f => f.slug));
+    const included = results.filter(r => visible.has(r.question.slug));
+    facts = measure(included, ctx);
+    found = discoveries({results:included, films:published});
+  }
   for (const s of seasons) for (const film of s.shown) {
     if (!films.has(film.slug)) films.set(film.slug, film);
     for (const c of film.credits) for (const p of c.people) {
@@ -66,13 +92,16 @@ export function plan({ weeks, names, years, pairs, categories, test = false }, {
   return { week, seasons, films, people, prizes, categories, test, found, empty, published, facts };
 }
 
-export function findIndex(people, names) {
+export function findIndex(people, names, site) {
   const entries = [];
   const videos = new Map();
   for (const [work, n] of Object.entries(names)) if (work.startsWith('youtube:') && n.id) videos.set(`youtube/${n.id}`, [...(videos.get(`youtube/${n.id}`) || []), work]);
   for (const p of people.values()) {
     const keys = new Set([p.id, p.id.replace(/^@/, ''), p.name, p.name.replace(/\s/g, ''), ...(videos.get(p.key) || [])].map(k => k.toLowerCase()));
-    entries.push({ keys: [...keys], row: [p.key, p.name, p.where, p.weeks[0].week] });
+    const row = [p.key, p.name, p.where, p.weeks[0].week];
+    const path = personPath(p.key,site);
+    if (path !== personPath(p.key)) row.push(path);
+    entries.push({ keys: [...keys], row });
   }
   const shards = Math.min(256, Math.max(4, 2 ** Math.ceil(Math.log2(entries.length / 30 || 1)))), files = new Map(Array.from({ length: shards }, (_, i) => [i.toString(16).padStart(2, '0'), Object.create(null)]));
   for (const { keys, row } of entries) for (const k of keys) (files.get(shardOf(k, shards))[k] ??= []).push(row);
@@ -84,25 +113,29 @@ const calendar = (site, week) => {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mandeun-saramdeul//KO', 'BEGIN:VEVENT', `UID:credits-${day}@mandeun-saramdeul`, `DTSTAMP:${week.replaceAll('-', '')}T000000Z`, `DTSTART:${day}T120000Z`, `DTEND:${day}T121500Z`, 'SUMMARY:새 명단에 내 이름이 있는지 보기', `DESCRIPTION:${shortDay(nextOpen(week))} 명단이 올라옵니다. ${site.url}/find/`, `URL:${site.url}/find/`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 };
 
-export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT, 'data'), url = process.env.SITE_URL || 'http://localhost:4173', contact = process.env.CONTACT || '', max = Number(process.env.MAX_FILMS) || Infinity, og = true, faces: wantFaces = true, localFonts = !!source.test && wantFaces, log = console.log } = {}) {
+export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT, 'data'), url = process.env.SITE_URL || 'http://localhost:4173', contact = source.test ? '' : process.env.CONTACT || '', max = Number(process.env.MAX_FILMS) || Infinity, og = true, faces: wantFaces = true, localFonts = !!source.test && wantFaces, log = console.log } = {}) {
   const hidden = await readJson(join(data, 'hidden.json'), []), show = plan(source, { hidden, max, kept: await readKept(data) }), { week, films, people, prizes, seasons } = show;
   if (!show.test && !contact) throw new Error('진짜 자료로 만들 때는 이름을 빼 달라는 말을 받을 곳(메일이나 주소)을 CONTACT에 적어 주십시오');
   if (localFonts && !show.test) throw new Error('진짜 자료에는 연습용 통글꼴을 쓸 수 없습니다');
   const haveWebKit = process.env.PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH || process.env.PLAYWRIGHT_BROWSERS_PATH;
   const haveResvg = existsSync(join(ROOT,'node_modules/@resvg/resvg-wasm/index_bg.wasm'));
   if (show.test && og === true && !haveResvg && !haveWebKit) og = 'svg';
-  const files = new Map(), pages = [];
-  const put = (path, body) => {
+  const files = new Output(), pages = [];
+  const put = (path, body, cache) => {
     if (path.split('/').some(part=>part==='.' || part==='..' || /[\\:\0]/.test(part))) throw Error('잘못된 화면 주소');
-    files.set(path,body);
+    files.put(path,body,cache);
   };
+  const base = new URL(url).pathname.replace(/\/$/, '');
   const add = (path, html) => {
+    if (base) html = html.replace(/(\s(?:href|src|srcset|action)=")\/(?!\/)/g, (_,attr)=>attr+base+'/');
     put(path.endsWith('/') ? decodeURIComponent(path) + 'index.html' : path, html); if (path.endsWith('/')) pages.push(path); };
-  const { shards, files: index } = findIndex(people, source.names);
+  await mkdir(out,{recursive:true});
+  const previous = new Set(await fileList(out)), route = routes(previous);
+  const { shards, files: index } = findIndex(people, source.names, {route});
   const css = await readFile(join(ROOT, 'site/app.css'), 'utf8');
   const code = new Map([['people.js', join(ROOT, 'src/people.mjs')], ['ko.js', join(ROOT, 'src/ko.mjs')], ...(await readdir(join(ROOT, 'site'))).filter(f => f.endsWith('.js')).map(f => [f, join(ROOT, 'site', f)])]);
   for (const [name, path] of code) put(`/js/${name}`, await readFile(path));
-  const site = { cards:new Map(), previous:seasons[1]?.week, format:og==='svg'?'svg':'png', url: url.replace(/\/$/, ''), test: show.test, week, categories: { digital: '디지털 자산', orgs: '조직', ...show.categories }, contact, shards, og, csp: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; base-uri 'none'; form-action 'self'`, preload: [], version: createHash('sha256').update(css + [...code.keys()].map(k => files.get(`/js/${k}`)).join('')).digest('hex').slice(0, 8) };
+  const site = { route, cards:new Map(), previous:seasons[1]?.week, format:og==='svg'?'svg':'png', url: url.replace(/\/$/, ''), test: show.test, week, categories: { digital: '디지털 자산', orgs: '조직', ...show.categories }, contact, shards, og, csp: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; base-uri 'none'; form-action 'self'`, preload: [], version: createHash('sha256').update(css + [...code.keys()].map(k => files.get(`/js/${k}`)).join('')).digest('hex').slice(0, 8) };
 
   const fontDir = join(ROOT,'design/fonts'), cache = join(data,'fonts');
   const png = !!og && og !== 'svg';
@@ -117,13 +150,13 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
   for (const p of people.values()) {
     const who = describePerson(p, site);
     site.people.set(p.key, who);
-    peopleAt.set(personPath(p.key), who);
+    peopleAt.set(personPath(p.key,site), who);
   }
   const render = () => {
     pages.length = 0;
     add('/',homePage(site,show.facts,order[0],show.empty));
     for (const film of films.values()) {
-      const i = order.indexOf(film), path = filmPath(film);
+      const i = order.indexOf(film), path = filmPath(film,site);
       filmAt.set(path,film);
       add(path,filmPage(site,film,{next:i<0 ? order[0] : order.length>1 ? order[(i+1)%order.length] : null}));
     }
@@ -132,11 +165,12 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
     add('/find/',findPage(site,show.empty));
     add('/q/',listPage(site,{films:show.published}));
     const cats = new Map();
-    for (const f of films.values()) for (const c of f.categories) {
-      if (!cats.has(c)) cats.set(c,[]);
-      cats.get(c).push(f);
+    for (const season of seasons) for (const f of season.shown) for (const c of f.categories) {
+      if (!cats.has(c)) cats.set(c,new Map());
+      const group = cats.get(c);
+      if (!group.has(f.slug)) group.set(f.slug,f);
     }
-    for (const [c,list] of cats) add(`/c/${encodeURIComponent(c)}/`,listPage(site,{films:list,category:c}));
+    for (const [c,list] of cats) add(categoryPath(c,site),listPage(site,{films:[...list.values()],category:c}));
     for (const [path,who] of peopleAt) add(path,personPage(site,who,show.empty));
     const weeks = seasons.map(s=>s.week);
     for (const a of prizes) add(`/awards/${a.week}/`,awardsPage(site,a,weeks));
@@ -153,7 +187,7 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
   if (localFonts) install(await proofFonts(fontDir));
   render();
   if (wantFaces && !localFonts) {
-    const texts = [...files].filter(([p])=>p.endsWith('.html')).map(([,h])=>String(h).replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g,' ').replace(/<[^>]+>/g,' '));
+    const texts = [...files.keys()].filter(p=>p.endsWith('.html')).map(p=>files.get(p).replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g,' ').replace(/<[^>]+>/g,' '));
     install(await webFonts([...texts,...[...code.keys()].map(k=>String(files.get('/js/'+k)))],{dir:cache}));
     render();
   }
@@ -173,17 +207,13 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
   put('/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(p => `<url><loc>${esc(site.url+p)}</loc><lastmod>${site.cards.get(p).week}</lastmod></url>`).join('\n')}\n</urlset>\n`);
   put('/_headers', `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: ${site.csp}; frame-ancestors 'none'\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n/next.ics\n  Content-Type: text/calendar; charset=utf-8\n`);
 
-  // 폴더 아래에 올릴 때(예: github.io/makers)는 화면 속의 주소 앞에 그 폴더를 붙입니다
-  const base = new URL(site.url).pathname.replace(/\/$/, '');
-  if (base) for (const [path, body] of files) if (path.endsWith('.html')) files.set(path, body.replace(/(\s(?:href|src|srcset|action)=")\/(?!\/)/g, `$1${base}/`));
-
-  await mkdir(out,{recursive:true});
-  const previous = new Set(await fileList(out));
+  checkPlanned(files.sizes);
   await eachFile(previous,async path=>{
     if (!files.has(path)) await rm(join(out,path));
   });
   let written = 0;
-  await eachFile(files,async ([path,body])=>{
+  await eachFile(files.keys(),async path=>{
+    const body = await files.read(path);
     const file = join(out,path);
     if (previous.has(path)) {
       if ((await readFile(file)).equals(Buffer.isBuffer(body) ? body : Buffer.from(body))) return;
@@ -193,6 +223,8 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
   });
   const size = await measureSite(out);
   log(`전체 ${size.bytes}바이트, 파일 ${written}개 기록, 공유 그림 ${art.stats.rendered}장 제작, ${art.stats.reused}장 재사용`);
+  if (!show.test) await writeJson(join(data,'dist.json'),
+    Object.fromEntries([...files.sizes].map(([path,size]) => [path.slice(1),size])));
   if (!show.test) for (const s of seasons) await writeJson(join(data, 'picked', s.week + '.json'), { week: s.week, seen: s.seen, fit: s.fit, first: s.first, films: s.films.map(f => f.slug), shown: s.shown.map(f => f.slug) });
   log(`${show.test ? '시험 자료' : week + ' 주'}: 명단 ${films.size}편, 사람 ${people.size}명, 파일 ${files.size}개\n첫 화면: ${order[0].question} (${seasons[0].first.why})`);
   return { files, site, show, art:art.stats, size, written };

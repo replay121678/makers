@@ -96,13 +96,16 @@ export function visibleResults(results, ctx) {
       // 출처가 없는 답에도 같은 이름을 꼽았을 수 있습니다.
       const entities = (r.entities || []).filter(e => !names.has(e.name?.toLowerCase()) &&
         !names.has(e.slug?.toLowerCase()) && !sites.some(c => selfNames([e], c).length));
-      return [{ ...r, citations, entities }];
+      const text = (r.response_text || '').toLowerCase();
+      const omitLine = [...names].some(name => name && text.includes(name));
+      return [{ ...r, citations, entities, omitLine }];
     }),
   }));
 }
 
 export function toFilm(result, ctx = {}) {
   const { hidden = new Set(), test = false } = ctx;
+  if (hidden.size) result = visibleResults([result],ctx)[0];
   const models = new Map((result.models || []).map(m => [m.model_id, m.name]));
   const people = new Map(), works = new Map(), voices = [];
   for (const r of result.responses) {
@@ -110,7 +113,7 @@ export function toFilm(result, ctx = {}) {
     const ai = models.get(r.model_id) || r.model_id, cites = r.citations || [], mine = new Set();
     for (const cite of cites) {
       const c = credit(cite, ctx);
-      if (!c || hidden.has((c.person || '').toLowerCase())) continue;
+      if (!c) continue;
       mine.add(c.work);
       // 글이 모이는 자리는 자리마다, 사람은 사람마다, 이름을 모르는 영상은 영상마다 묶습니다.
       const key = c.person || (c.video ? c.work : `crowd/${c.name}`);
@@ -132,9 +135,9 @@ export function toFilm(result, ctx = {}) {
   const all = [...works.values()], q = result.question;
   return {
     slug: q.slug, question: q.text, categories: q.categories || [], week: result.week_start, test,
-    line: lastLine(hidden.size ? visibleResults([result],ctx)[0] : result), credits,
+    line: lastLine(hidden.size ? {...result,responses:result.responses.filter(r=>!r.omitLine)} : result), credits,
     voices: [...voices.filter(v => !v.silent), ...voices.filter(v => v.silent)],
-    works: all.length, solo: all.filter(w => jobOf(w.job).solo).length,
+    works: all.length, solo: [...people.values()].reduce((n,p) => n + (p.person && jobOf(p.job).solo ? p.works.length : 0),0),
   };
 }
 

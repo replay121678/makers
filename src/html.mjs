@@ -3,7 +3,7 @@ import { coverArt } from './cover.mjs';
 import { personArt } from './one.mjs';
 import { questionPage, writers, peopleOf } from './films.mjs';
 import { branch } from './found.mjs';
-import { esc, out, safeJSON, num, source, calendar, HOME, related, searchForm, results, mark, impression, bio, filmPath, personPath, categoryName } from './parts.mjs';
+import { esc, out, safeJSON, num, source, calendar, HOME, related, searchForm, results, mark, impression, bio, filmPath, personPath, categoryPath, categoryName } from './parts.mjs';
 import { jobOf } from './people.mjs';
 export { esc, filmPath, personPath };
 
@@ -29,7 +29,7 @@ ${picture ? `<meta property="og:image" content="${esc(picture)}"><meta property=
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 ${site.preload.map(f => `<link rel="preload" href="${f}" as="font" type="font/${f.endsWith('.ttf')?'ttf':'woff2'}" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="/app.css?${site.version}">
-<noscript><style>.impression,.stamp,canvas,#save[hidden],.identity>p:first-child{display:none!important}.alone,.scene,.week{min-height:0}</style></noscript>
+<noscript><style>#find,label:has(.choices),.impression,.stamp,canvas,#save[hidden],.identity>p:first-child{display:none!important}.alone,.scene,.week{min-height:0}[data-field][hidden]{display:block!important}</style></noscript>
 <script type="application/ld+json">${safeJSON(meta)}</script>
 ${['foot', ...scripts].map(s => `<script type="module" src="/js/${s}.js?${site.version}"></script>`).join('\n')}
 </head>
@@ -46,7 +46,7 @@ ${['foot', ...scripts].map(s => `<script type="module" src="/js/${s}.js?${site.v
 export function homePage(site, facts, first, empty) {
   const body = coverArt({ ...facts, site }) + `<div class="sheet sequel">${results(site,empty)}
 <p>대답마다 인용한 개인 글 주소를 중복 없이 세고 글쓴이는 계정별로 한 번만 셌습니다.</p>
-<a class="line" href="/found/">불린 이름과 근거 보기</a><a href="${filmPath(first)}" id="next">${esc(first.question)} →</a>
+<a class="line" href="/found/">불린 이름과 근거 보기</a><a href="${filmPath(first,site)}" id="next">${esc(first.question)} →</a>
 ${out(questionPage(first),'GenRank.com에서 보기')}</div>`;
   return page(site,{path:'/', title:'만든 사람들 | AI가 인용한 글쓴이의 지문', desc:`${longDay(site.week)}에 측정한 대답 ${num(facts.answers)}편에서 AI가 인용한 글을 보세요. 블로그와 채널 주소로 내 지문을 찾을 수 있습니다.`, body, here:'', scripts:['find'],type:'WebSite'});
 }
@@ -68,9 +68,9 @@ const by = ais => esc(josa(together(ais),'이','가'));
 const workLink = w => out(w.url, (w.title || '원글 열기') + (w.year ? ` · ${Number(w.year)}년에 쓴 글` : '') + ' ↗');
 const summary = (film, people) => people.length ? `이 질문에 답한 AI가 글쓴이 ${people.length}명의 개인 글을 인용했습니다.` : '이 질문의 대답에는 지문이 없습니다.';
 const titleOf = f => f.line?.text || f.question;
-function creditList(film) {
+function creditList(film,site) {
   return peopleOf(film).map(p => `<article class="credit">
-<div>${p.person ? `<a href="${personPath(p.person)}">${esc(p.name)} →</a>` : esc(p.name)}<span>${esc(p.where)}</span></div>
+<div>${p.person ? `<a href="${personPath(p.person,site)}">${esc(p.name)} →</a>` : esc(p.name)}<span>${esc(p.where)}</span></div>
 <ul>${p.works.map(w => `<li>${workLink(w)}<p>${by(w.ais)} 인용했습니다.</p></li>`).join('')}</ul></article>`).join('');
 }
 
@@ -87,19 +87,19 @@ export function filmPage(site, film, {next} = {}) {
   const body = `<section class="scene"><h1>${prompt}</h1>
 <blockquote>${esc(titleOf(film))}</blockquote>
 <p>${caption}</p>
-<div class="signatures${press?' letters':''}">${shown.map((p,i) => `<a href="${personPath(p.person)}" title="${esc(p.works[0].title)}">
+<div class="signatures${press?' letters':''}">${shown.map((p,i) => `<a href="${personPath(p.person,site)}" title="${esc(p.works[0].title)}">
 ${press ? `<span aria-hidden="true" class="letter" ${impression(site.people.get(p.person))} data-letter="${letters.at(i===2?-1:i)}">${letters.at(i===2?-1:i)}</span>${letters.length===4 && i===1 ? `<i aria-hidden="true">${letters[2]}</i>`:''}` : mark(site.people.get(p.person),195)}
 <b>${esc(p.name)}</b></a>`).join('')}</div>
 <p class="explain">${summary(film,people)}${shown.length && !cited.length && line ? ` 위 지문은 같은 질문에 답한 ${esc(exampleAI || '다른 AI')}의 인용에서 골랐습니다.` : ''}</p>
-<div class="routes"><a href="#names">출처 모두 보기 ↓</a>${next?`<a href="${filmPath(next)}" id="next">다음 대답 →</a>`:''}</div>
+<div class="routes"><a href="#names">출처 모두 보기 ↓</a>${next?`<a href="${filmPath(next,site)}" id="next">다음 대답 →</a>`:''}</div>
 <p class="note" role="status"></p>${source(film.week,questionPage(film))}</section>
 <div class="sheet" id="names"><h2>${esc(film.question)}</h2>
-<p>인용 주소가 같은 글을 한 편으로 세면 모두 ${film.works}편입니다. 그중 개인 글은 ${film.solo}편입니다.</p>
-${creditList(film) || '<p>이 대답에 이름을 올릴 글이 없습니다.</p>'}
+${film.works ? `<p>인용 주소가 같은 글을 한 편으로 세면 모두 ${film.works}편입니다. ${film.solo ? `그중 개인 글은 ${film.solo}편입니다.` : '그중 개인 글은 없습니다.'}</p>` : ''}
+${creditList(film,site) || '<p>이 대답에 이름을 올릴 글이 없습니다.</p>'}
 <h2>질문에 답한 AI</h2>
 ${film.voices.map(v=>`<p>${esc(josa(v.ai,'은','는'))} ${v.silent ? '누구의 글을 읽었는지 밝히지 않았습니다' : v.works ? `서로 다른 글 ${v.works}편을 인용했습니다` : '표시할 수 있는 인용 주소가 없습니다'}.</p>`).join('')}
-${film.categories.map(c=>`<a class="line" href="/c/${encodeURIComponent(c)}/">${categoryName(site,c)} 질문 보기</a>`).join('')}</div>`;
-  return page(site,{path:filmPath(film),featured:shown[0]?.person,week:film.week, from:questionPage(film),title:film.question+' | AI의 대답과 출처',desc:`「${film.question}」 ${summary(film,people)} ${longDay(film.week)} 측정, 출처 GenRank.com`,body,here:'q',scripts:['portraits','next'],schema:{ about:{'@type':'Question',name:film.question} }});
+${film.categories.map(c=>`<a class="line" href="${categoryPath(c,site)}">${categoryName(site,c)} 질문 보기</a>`).join('')}</div>`;
+  return page(site,{path:filmPath(film,site),featured:shown[0]?.person,week:film.week, from:questionPage(film),title:film.question+' | AI의 대답과 출처',desc:`「${film.question}」 ${summary(film,people)} ${longDay(film.week)} 측정, 출처 GenRank.com`,body,here:'q',scripts:['portraits','next'],schema:{ about:{'@type':'Question',name:film.question} }});
 }
 
 const articles = w => new Map(w?.films.flatMap(({person})=>person.works.map(x=>[x.work,x])) || []);
@@ -126,7 +126,7 @@ export function personPage(site, p, empty) {
 <section class="part writer"><h2>이 글을 쓰셨나요?</h2>
 <p>${p.past?'지난 측정에서': '이번 측정에서'} 인용된 서로 다른 글은 ${p.count}편입니다. 값이나 날짜가 바뀌었다면 원글을 고쳐 두세요.</p>
 <ul>${[...p.works.values()].map(w => `<li>${workLink(w)}</li>`).join('')}</ul>${calendar(site.week)}</section>
-${p.weeks.map(w => `<section class="part"><h2>${longDay(w.week)} 측정</h2>${w.films.map(({film,person})=>`<article class="citation"><h3><a href="${filmPath(film)}">${esc(film.question)} →</a></h3>
+${p.weeks.map(w => `<section class="part"><h2>${longDay(w.week)} 측정</h2>${w.films.map(({film,person})=>`<article class="citation"><h3><a href="${filmPath(film,site)}">${esc(film.question)} →</a></h3>
 ${film.line ? `<blockquote>${esc(film.line.text)}</blockquote><p>${esc(film.line.ai)}의 대답에서 한 문장을 옮겼습니다.</p>`:''}
 <ul>${person.works.map(x=>`<li>${workLink(x)}<p>${by(x.ais)} 이 글을 인용했습니다.</p></li>`).join('')}</ul>
 ${out(questionPage(film),'GenRank.com에서 이 질문 보기')}</article>`).join('')}</section>`).join('')}
@@ -135,5 +135,5 @@ ${out(questionPage(film),'GenRank.com에서 이 질문 보기')}</article>`).joi
 <script type="application/json" id="card">${safeJSON({name:p.name,count:p.count,week:last.week,test:site.test})}</script>`;
   const name = p.name + ' ('+(p.where || p.place)+' · '+p.id+')';
   const image = jobOf(p.job).solo ? undefined : 'role/'+encodeURIComponent(p.job);
-  return page(site,{path:personPath(p.key),image,title:name+'의 지문 | 만든 사람들',desc:`${name}의 글 ${p.count}편이 질문 ${last.films.length}개에 인용됐습니다. ${longDay(last.week)} 측정, 출처 GenRank.com`,week:last.week,from:questionPage(first),body,scripts:['portraits','save','copy'],type:'ProfilePage',schema:{ mainEntity:{'@type':p.place==='site'?'Organization':'Person',name:p.name} }});
+  return page(site,{path:personPath(p.key,site),image,title:name+'의 지문 | 만든 사람들',desc:`${name}의 글 ${p.count}편이 질문 ${last.films.length}개에 인용됐습니다. ${longDay(last.week)} 측정, 출처 GenRank.com`,week:last.week,from:questionPage(first),body,scripts:['portraits','save','copy'],type:'ProfilePage',schema:{ mainEntity:{'@type':p.place==='site'?'Organization':'Person',name:p.name} }});
 }
