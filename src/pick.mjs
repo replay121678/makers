@@ -14,12 +14,16 @@ const chose = film => !!film.line && CHOICE.test(film.line.text) && [...film.lin
 // 이름이 영화의 끝처럼 올라가므로, 영화를 물은 대답이 있으면 처음 온 사람이 가장 빨리 알아봅니다
 const cinema = film => chose(film) && /영화/.test(film.question);
 
-export function surprise(film, films) {
+function distribution(films) {
   const seen = new Map(), jobs = new Map();
   for (const f of films) {
     for (const key of new Set(peopleOf(f).map(p => p.key))) seen.set(key, (seen.get(key) || 0) + 1);
     for (const c of f.credits) jobs.set(c.job, (jobs.get(c.job) || 0) + 1);
   }
+  return { seen, jobs };
+}
+
+export function surprise(film, films, { seen, jobs } = distribution(films)) {
   let best = null, sum = 0;
   for (const p of peopleOf(film)) {
     const rare = Math.log((films.length + 1) / seen.get(p.key)) * .2 + Math.log((films.length + 1) / jobs.get(p.job)) + (ODD[p.job] || 0) + (jobOf(p.job).solo && p.works.some(w => w.year && Number(film.week.slice(0, 4)) - w.year >= 4) ? 1.5 : 0);
@@ -33,7 +37,8 @@ export function pick(films, { max = 200, ...need } = {}) {
   let good = films.filter(f => fits(f, need));
   const loose = !good.length;
   if (loose) good = films.filter(f => f.works > 0);
-  const scored = good.map(f => ({ film: f, ...surprise(f, good) })).sort((a, b) => b.score - a.score || (a.film.slug < b.film.slug ? -1 : 1));
+  const stats = distribution(good);
+  const scored = good.map(f => ({ film: f, ...surprise(f, good, stats) })).sort((a, b) => b.score - a.score || (a.film.slug < b.film.slug ? -1 : 1));
   // 카테고리마다 한 편씩 돌아가며 고릅니다.
   const lanes = new Map();
   for (const s of scored) lanes.set(branch(s.film), [...(lanes.get(branch(s.film)) || []), s]);

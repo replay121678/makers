@@ -1,104 +1,145 @@
-// 화면마다 다른 공유 그림. SVG로 짜고 resvg로 PNG를 만듭니다.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { EMPTY, FOUND, esc } from './html.mjs';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { longDay } from './ko.mjs';
-import { sentence, worksOf, sentencesOf, winnerOf } from './drawing.mjs';
-import { arrange, cast, colors, tone, AWARDS, PAPER } from '../site/art.js';
-import { typeset, stack } from '../site/layout.js';
+import { jobOf } from './people.mjs';
+import { seedOf, ridges, selectRidges } from '../site/print.js';
+import { drawStrokes, strokeSVG } from './strokes.mjs';
+import { drawText, lettering, resvg, textSVG } from './lettering.mjs';
+import { indexedPNG } from './png.mjs';
+import { proofWall, wallSVG } from './wall.mjs';
 
-const W = 1200, H = 630;
-// 본명조 900의 한글과 공백은 각각 966, 247 단위입니다. 로마자는 넉넉하게 잡습니다.
-const measure = s => [...s].reduce((a,c) => a + (/[가-힣]/.test(c) ? .966 :
-  c === ' ' ? .247 : /[ilI.,:;'|!]/.test(c) ? .38 : /[MWmw@%]/.test(c) ? 1.12 :
-  /[A-Z]/.test(c) ? .85 : /[ -~]/.test(c) ? .65 : 1), 0);
-const fit = (text, size, width) => Math.min(size,width/measure(text));
-function text(s,x,y,size,fill,center=false,serif=false) {
-  return `<text x="${x}" y="${y}" fill="${fill}" font-family="${serif ? 'Noto Serif KR' : 'Gothic A1'}" font-weight="${serif ? 900 : 800}" font-size="${size}" text-anchor="${center ? 'middle' : 'start'}">${esc(s)}</text>`;
+const paper = '#f5f1e5', red = '#a22215', black = '#1b1916', cream = '#fff4da';
+function palette(background, ink, stroke) {
+  const rgb = hex => Buffer.from(hex.slice(1),'hex');
+  const colors = [rgb(background)];
+  for (const [color,n] of [[ink,10],[stroke,5]]) {
+    for (let i=1; i<=n; i++) colors.push(rgb(color).map((v,j)=>Math.round(colors[0][j]+(v-colors[0][j])*i/n)));
+  }
+  return Buffer.concat(colors);
 }
-function figure(p,k,x,y,h,solo,empty=false) {
-  const scale = h/1000, outline = k.d.slice(0,k.n);
-  return `<g transform="translate(${x-k.hand*scale} ${y}) scale(${scale})">${empty
-    ? `<path d="${outline}" fill="none" stroke="${p.ink}" stroke-width="8" stroke-dasharray="26 20"/>`
-    : `<path d="${outline}" fill="${p.skin}"/><path d="${k.d}" fill="${solo ? p.one : p.line}" fill-rule="evenodd"/>`}</g>`;
-}
+const light = palette(paper,black,red), dark = palette(red,paper,cream);
 
-function frame(p, inner, label, test, source='출처: GenRank.com') {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-<rect width="100%" height="100%" fill="${p.ground}"/>
-${text(label,46,57,fit(label,26,870),p.ink)}${text('만든 사람들',1004,57,27,p.ink)}
-${inner}
-${text(source,46,598,fit(source,21,860),p.ink)}
-${test ? text('시험 자료',1064,598,20,p.ink) : ''}</svg>`;
-}
-
-function answer(film,home) {
-  const p = colors[film.tone ?? tone(film.slug)], palm = 278, h = 260;
-  const {lines,width,size} = typeset(sentence(film),1090,palm-92,measure,false);
-  const row = arrange(worksOf(film),Math.max(1,Math.floor(width/(h*.21))));
-  const left = (W-width)/2;
-  const type = lines.map((s,i) => text(s,left,palm-size*(.13+1.12*(lines.length-i-1)), size,p.ink,false,true)).join('');
-  const crowd = row.map(({person,work},i) => figure(p,person,left+(i+.5)*width/row.length,palm,h,work.solo)).join('');
-  return frame(p,type+crowd,film.question,film.test,`${home ? '만든 사람들, ' : ''}${film.line?.ai || 'AI'}의 대답, 출처: GenRank.com`);
-}
-export const homeCard = film => answer(film,true);
-export const filmCard = film => answer(film,false);
-
-export function personCard(person,test) {
-  const p = colors[tone(person.name)], palm = 273, [k] = cast([person.name]);
-  const {size,blocks} = stack(sentencesOf(person).map(s=>s.text),900,palm-80,measure,70);
-  let y = palm;
-  const lines = blocks.map(b => {
-    const part = b.lines.map((s,i) => text(s,600,y-size*(.13+1.14*(b.lines.length-i-1)),size,p.ink,true,true)).join('');
-    y -= b.height;
-    return part;
-  });
-  return frame(p,lines.join('') + figure(p,k,600,palm,300,true) +
-    text(person.name,46,505,fit(person.name,86,475),p.one,false,true),
-    `AI의 대답 ${person.weeks[0].films.length}편이 이 사람의 글을 읽었습니다`,test);
-}
-
-export function awardsCard(awards,test) {
-  const p = colors[AWARDS];
-  const list = [...awards.list, {name:'이름 없는 대답', winners:[]}];
-  const figures = list.map((prize,i) => {
-    const x = 50 + (i+.5)*1100/list.length, person = winnerOf(prize);
-    const [k] = cast([person?.name || prize.name]);
-    return text(prize.name,x,194,fit(prize.name,40,166),p.ink,true,true) +
-      figure(p,k,x,200,266,true,!person) +
-      (person ? text(person.name,x,507,fit(person.name,25,163),p.one,true) : '');
-  });
-  return frame(p,figures.join(''),`${longDay(awards.week)} 주 시상식`,test);
-}
-
-function weekly(site, title, heading, empty) {
-  const p = colors[PAPER], palm = 286;
-  const { lines, size } = typeset(heading,1080,190,measure,false);
-  const type = lines.map((s,i) => text(s,600,palm-size*(.13+1.12*(lines.length-i-1)),size,p.ink,true,true)).join('');
-  const row = cast(Array.from(title),true).map((k,i,all) =>
-    figure(p,k,100+(i+.5)*1000/all.length,palm,248,i%3===0,empty && i%3===0)).join('');
-  return frame(p,type+row,`${longDay(site.week)} 측정, ${title}`,site.test);
-}
-export const foundCard = (site, fact) => weekly(site,FOUND,fact?.headline || FOUND,false);
-export const emptyCard = site => weekly(site,EMPTY,EMPTY,true);
-
-let ready;
-export async function painter({ fonts, dir = 'data/og' }) {
-  const { initWasm, Resvg } = await import('@resvg/resvg-wasm');
-  ready ??= readFile(fileURLToPath(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm'))).then(bytes=>initWasm(bytes));
-  await ready;
-  const fontBuffers = await Promise.all(fonts.map(f => readFile(f)));
-  await mkdir(dir, { recursive: true });
-  return async svg => {
-    const file = join(dir, createHash('sha256').update(svg).digest('hex').slice(0, 20) + '.png');
-    try { return await readFile(file); } catch {}
-    const image = new Resvg(svg, { font: { fontBuffers, defaultFontFamily: 'Gothic A1' } });
-    const rendered = image.render(), png = rendered.asPng();
-    rendered.free();
-    image.free();
-    await writeFile(file, png);
-    return png;
+const text = (value, y, size) => {
+  const w = [...value].reduce((n,c)=>n+(/[A-Za-z0-9]/.test(c)?.77:1),0);
+  return {value,x:55,y,size:Math.min(size,625/w)};
+};
+export function layout({title, week, featured}, site, p, f) {
+  // 공동 그림에는 우연히 먼저 나온 한 곳의 이름·편수·과거 측정일을 넣지 않습니다.
+  const role = p && !jobOf(p.job).solo && p.job;
+  const writer = site.people.get(featured) || p;
+  const subject = role || f?.line?.text || f?.question || p?.name || (title.startsWith('만든 사람들 |') ? title.split(' | ')[1] : title.split(' | ')[0]);
+  const lines = [];
+  let rest = [...subject];
+  while (rest.length>16 && lines.length<4) {
+    const size = Math.ceil(rest.length / Math.ceil(rest.length/16));
+    let end = rest.slice(0,Math.min(17,size+3)).lastIndexOf(' ');
+    if (end < size*.6) end = size;
+    if (rest[end]===' ') end++;
+    lines.push(rest.splice(0,end).join(''));
+  }
+  lines.push(rest.join(''));
+  const font = lines.length>1 ? Math.min(57,...lines.map(l=>625/[...l].length)) : 78;
+  return {
+    dark:!!p, seed:seedOf(role ? 'role/'+role : writer?.key || title), count:role ? 1 : writer?.count || 1,
+    lines:[
+      text('만든 사람들',75,35),
+      ...lines.map((line,i)=>text(line,330+(i-(lines.length-1)/2)*69,font)),
+      text(role ? 'AI가 인용한 출처' : p ? '인용된 글 '+p.count+'편' : f?.line?.ai || '',495,27),
+      text(longDay(role ? site.week : week)+' 측정, 출처: GenRank.com'+(site.test?'   시험 자료':''),577,23)
+    ].filter(l=>l.value)
   };
+}
+
+export function cardSVG(card, paths) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="${card.dark?red:paper}"/>
+${card.lines.map(l=>textSVG(l,card.dark?paper:black)).join('')}
+${strokeSVG(paths,card.dark?cream:red)}</svg>`;
+}
+
+const hash = value => createHash('sha256').update(value).digest('hex').slice(0,24);
+async function version(...files) {
+  const values = await Promise.all(files.map(f=>readFile(new URL(f,import.meta.url))));
+  return hash(values.map(hash).join(''));
+}
+
+async function store(path, bytes) {
+  await writeFile(path+'.part',bytes);
+  await rename(path+'.part',path);
+}
+
+export async function artwork({dir, fonts, webkit, png, wallNames, put}) {
+  const stats = {rendered:0, reused:0, seeds:0, wall:0};
+  const curves = await version('../site/ridges.js','../site/print.js');
+  const fontKey = fonts ? (await Promise.all(fonts.map(async f=>hash(await readFile(f))))).join('') : '';
+  const engine = (webkit ? 'webkit' : 'resvg')+fontKey;
+  const cache = new Set(await readdir(dir).catch(e=>{ if (e.code!=='ENOENT') throw e; return []; }));
+  if (png || fonts) await mkdir(dir,{recursive:true});
+
+  async function wall() {
+    if (!fonts) {
+      put('/wall.svg',wallSVG(wallNames));
+      return 'svg';
+    }
+    const key = hash(engine+curves+await version('./wall.mjs','./lettering.mjs')+JSON.stringify(wallNames));
+    const names = [key+'.png',key+'-small.png'];
+    let pair;
+    if (names.every(n=>cache.has(n))) pair = await Promise.all(names.map(n=>readFile(join(dir,n))));
+    else {
+      const svg = wallSVG(wallNames);
+      if (webkit) pair = await proofWall(svg,fonts.at(-1));
+      else {
+        const paint = await resvg(await Promise.all(fonts.map(f=>readFile(f))));
+        pair = [paint(svg),paint(svg.replace('width="1280" height="800"','width="640" height="400"'))];
+      }
+      stats.wall = 2;
+      await Promise.all(names.map((n,i)=>store(join(dir,n),pair[i])));
+    }
+    put('/wall.png',pair[0]);
+    put('/wall-small.png',pair[1]);
+    return 'png';
+  }
+
+  async function cards(jobs) {
+    const style = hash(engine+curves+await version('./og.mjs','./strokes.mjs','./lettering.mjs','./png.mjs'));
+    const pending = [];
+    // 먼저 원고를 대조합니다. 맞으면 결을 계산하거나 글꼴을 열 필요가 없습니다.
+    for (const [path,card] of jobs) {
+      const name = hash(style+JSON.stringify(card))+'.png';
+      if (png && cache.has(name)) {
+        put(path,await readFile(join(dir,name)));
+        stats.reused++;
+      } else pending.push({...card,name,path});
+    }
+    if (!pending.length) return;
+    pending.sort((a,b)=>a.seed-b.seed);
+    let previous, paths;
+    async function draw(card) {
+      if (previous !== card.seed) {
+        const file = curves+'-'+card.seed+'.deflate';
+        if (png && cache.has(file)) paths = JSON.parse(inflateSync(await readFile(join(dir,file))));
+        else {
+          paths = ridges(card.seed,Infinity);
+          stats.seeds++;
+          if (png) await store(join(dir,file),deflateSync(JSON.stringify(paths)));
+        }
+        previous = card.seed;
+      }
+      const selected = selectRidges(paths,card.count);
+      if (png) {
+        const pixels = Buffer.alloc(1200*630);
+        drawText(pixels,card.lines);
+        drawStrokes(pixels,selected);
+        const bytes = indexedPNG(1200,630,card.dark?dark:light,pixels);
+        await store(join(dir,card.name),bytes);
+        put(card.path,bytes);
+      } else put(card.path,Buffer.from(cardSVG(card,selected)));
+      stats.rendered++;
+    }
+    if (png) await lettering(pending,fonts,webkit,draw);
+    else for (const card of pending) await draw(card);
+  }
+  return {wall:await wall(),cards,stats};
 }

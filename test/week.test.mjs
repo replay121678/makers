@@ -49,6 +49,6 @@ test('새 주를 이틀에 나눠 받고, 그 자료로 화면을 만듭니다',
   await writeFile(join(data, 'hidden.json'), '["tistory/haneul"]');
   const { files } = await build({ source: await loadReal(data), out: join(data, 'dist'), data, url: 'https://example.com', contact: 'a@example.com', og: false, faces: false, log() {} });
   assert.ok(![...files.values()].some(f => String(f).includes('haneul.tistory.com')));
-  assert.ok(!String(files.get('/index.html')).includes('시험 자료')); assert.ok(String(files.get('/index.html')).includes('방 이름'));
+  assert.ok(!String(files.get('/index.html')).includes('시험 자료')); assert.ok([...files].some(([p,h])=>p.startsWith('/p/tistory/') && String(h).includes('방 이름')));
   assert.ok(files.has('/c/products-camera/index.html')); assert.match(String(files.get('/c/products-camera/index.html')), /카메라/);
 });

@@ -29,3 +29,56 @@ export function many(weeks = ['2026-12-20', '2026-12-13'], asks = ASKS.length) {
   }));
   return { weeks: results, names: { 'naver/kim': { name: '김 씨네 작은 방' }, 'youtube:video1abcde': { name: '오래 쓰는 물건', id: '@longuse' } }, years: { 'naver/kim/222000000000': 2020, 'naver/greenroom/222000001000': 2021 }, pairs: [], categories: { houseplants: '실내 식물' }, test: true };
 }
+
+// 한 주에 1,100문항, 정상 답 6,700편, 개인 주소 4,600개입니다.
+// 40문항에는 개인 글이 없고 나머지에는 두 종류의 공동 출처도 있습니다.
+export function large() {
+  const data = many(['2026-12-20']), [w] = data.weeks;
+  const models = [...MODELS, { model_id: 'm6', name: '일곱째 AI' }];
+  let person = 0;
+  w.results = Array.from({ length: 1100 }, (_, q) => {
+    const i = q % ASKS.length, first = person, count = q >= 1060 ? 0 : 4 + q % 3;
+    person += count;
+    const responses = models.slice(0, q < 100 ? 7 : 6).map(({ model_id }, j) => {
+      const citations = [{ url: 'https://namu.wiki/w/item-' + q }, { url: 'https://cafe.naver.com/room/' + q }];
+      for (let k = j; k < count; k += 6) {
+        const id = (first + k) % 4600;
+        citations.push({ url: 'https://blog.naver.com/author_' + id + '/' + (222000000000 + first + k), title: '한 달 동안 써 보고 남긴 기록 ' + (first + k) });
+      }
+      return { model_id, status: 'ok', entities: [{ name: '몬스테라', rank: 1 }], response_text: '거실에는 몬스테라가 가장 무난합니다.', citations };
+    });
+    return { question: { slug: 'large-' + q, text: (q + 1) + '. ' + ASKS[i], categories: [CATS[i]] }, models, responses, week_start: w.week };
+  });
+  return data;
+}
+
+// 매주 같은 질문을 다시 하되 글쓴이와 다른 출처는 모두 새 주소를 줍니다.
+export function growing(n = 1) {
+  const source = many([]);
+  for (const [w,week] of ['2026-12-06','2026-12-13','2026-12-20'].slice(0,n).entries()) {
+    const results = Array.from({length:1100},(_,q)=>{
+      const i = q%ASKS.length;
+      const responses = MODELS.map(({model_id})=>({
+        model_id,status:'ok',entities:[{name:'몬스테라',rank:1}],
+        response_text:'거실에는 몬스테라가 가장 무난합니다.',citations:[]
+      }));
+      for (let j=q; j<5000; j+=1100) {
+        const id = w*5000+j;
+        source.names['naver/author_'+id] = {name:'초록 일기 '+id};
+        responses[Math.floor(j/1100)].citations.push({
+          url:'https://blog.naver.com/author_'+id+'/'+(222000000000+id),
+          title:'집에서 한 달 동안 써 보고 남기는 솔직한 이야기 '+id
+        });
+      }
+      for (let j=q; j<8000; j+=1100) {
+        const id = w*8000+j, path = ['news','products','feng-shui','horoscope'][id%4];
+        responses[j%6].citations.push({url:'https://origin'+id+'.example/'+path+'/'+q,title:'생활 속에서 찾아본 기록 '+id});
+      }
+      return {question:{slug:'growing-'+q,text:(q+1)+'. '+ASKS[i],categories:[CATS[i]]},models:MODELS,responses,week_start:week};
+    });
+    // 한 사람을 한 번 더 인용해 글이 늘 때의 지문과 주간 명단도 만듭니다.
+    results[1].responses[5].citations.push({url:'https://blog.naver.com/author_'+(5000*w)+'/223000000000',title:'두 번째 기록'});
+    source.weeks.unshift({week,results});
+  }
+  return source;
+}

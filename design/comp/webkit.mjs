@@ -1,0 +1,94 @@
+﻿// Talk to the installed Windows Playwright WebKit directly when the npm
+// driver isn't installed. No server, profile or dependency installation.
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {setTimeout as delay} from 'node:timers/promises'
+
+export async function pipeWebKit(scale) {
+  const executable = process.env.PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH ||
+    join(process.env.PLAYWRIGHT_BROWSERS_PATH, 'webkit-2248', 'Playwright.exe')
+  const child = spawn(executable, ['--inspector-pipe', '--headless', '--no-startup-window'], {
+    windowsHide:true, stdio:['ignore','ignore','inherit','pipe','pipe'],
+    env:{...process.env, CURL_COOKIE_JAR_PATH:join(tmpdir(), 'press-' + process.pid + '.db')}
+  })
+  await once(child,'spawn')
+  let next=0, buffer='', pageProxyId, targetId
+  const pending = new Map()
+  function receive(packet) {
+    const {id, result, error, method, params} = packet
+    if (method==='Target.dispatchMessageFromTarget') return receive(JSON.parse(params.message))
+    if (method==='Target.targetCreated') {
+      const info=params.targetInfo
+      if (info.type==='page') targetId=info.targetId
+      if (info.isPaused) send('Target.resume',{targetId:info.targetId},packet.pageProxyId)
+    }
+    if (pending.has(id)) {
+      const {resolve,reject,timer,label}=pending.get(id)
+      clearTimeout(timer)
+      pending.delete(id)
+      if (error) reject(Error(label+' '+error.message))
+      else resolve(result)
+    }
+  }
+  child.stdio[4].setEncoding('utf8').on('data', data => {
+    const messages=(buffer+data).split('\0')
+    buffer=messages.pop()
+    for (const message of messages) receive(JSON.parse(message))
+  })
+  function send(method,params={},proxy) {
+    const id=++next
+    const reply=new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Timeout '+method)),60000)
+      pending.set(id,{resolve,reject,timer,label:method})
+    })
+    const packet={id,method,params}
+    if (proxy==='inside') {
+      send('Target.sendMessageToTarget',{targetId,message:JSON.stringify(packet)}, pageProxyId)
+    } else {
+      child.stdio[3].write(JSON.stringify({...packet,pageProxyId:proxy})+'\0')
+    }
+    return reply
+  }
+  const page=(method,params)=>send(method,params,'inside')
+  async function evaluate(expression) {
+    const {result,wasThrown}=await page('Runtime.evaluate',{expression,returnByValue:true})
+    if (wasThrown) throw Error(result.description)
+    return result.value
+  }
+  await send('Playwright.enable')
+  const {browserContextId}=await send('Playwright.createContext')
+  let width, height
+  return {
+    page,
+    proxy:(name,args)=>send(name,args,pageProxyId),
+    context:(name,args)=>send(name,{browserContextId,...args}),
+    async open(url,options={}) {
+      width=options.width || 1280
+      height=options.height || 800
+      if (pageProxyId) await send('Target.close',{targetId,runBeforeUnload:false},pageProxyId)
+      ;({pageProxyId}=await send('Playwright.createPage',{browserContextId}))
+      await send('Emulation.setDeviceMetricsOverride',{width,height,fixedLayout:false,deviceScaleFactor:scale},pageProxyId)
+      if (options.noJS) await send('Emulation.setJavaScriptEnabled',{enabled:false},pageProxyId)
+      await page('Page.enable')
+      await page('Runtime.enable')
+      if (options.init) await page('Page.setBootstrapScript',{source:options.init})
+      const {frameTree}=await page('Page.getResourceTree')
+      await send('Playwright.navigate',{url,pageProxyId,frameId:frameTree.frame.id})
+      for (let i=0;i<500;i++) {
+        await delay(60)
+        const status=await evaluate(options.ready||'window.pressReady')
+        if (status===true) return
+        if (status) throw Error(status)
+      }
+      throw Error('Page did not finish: '+await evaluate('location.href+" "+document.body?.innerText?.slice(0,128)'))
+    },
+    evaluate,
+    async png(size={}) {
+      const {dataURL}=await page('Page.snapshotRect',{x:0,y:0,width,height,...size,coordinateSystem:'Viewport'})
+      return Buffer.from(dataURL.split(',')[1], 'base64')
+    },
+    async close() { await send('Playwright.close') }
+  }
+}

@@ -416,7 +416,7 @@ export function readUrl(text, title = '') {
 export function readInput(text) {
   const raw = String(text ?? '').trim();
   if (!raw) return null;
-  if (/[./]/.test(raw) && !/\s/.test(raw)) {
+  if (!raw.startsWith('@') && /[./]/.test(raw) && !/\s/.test(raw)) {
     const who = readUrl(raw);
     if (who?.person) return { key: who.person.toLowerCase(), id: who.id.toLowerCase(), place: who.place, raw: raw.toLowerCase() };
     if (who?.video) return { key: who.work.toLowerCase(), id: who.work.toLowerCase(), place: 'youtube' };

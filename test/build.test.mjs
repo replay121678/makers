@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build, loadFixture, plan, reelOf } from '../src/build.mjs';
+import { build, loadFixture, plan } from '../src/build.mjs';
 import { readInput, shardOf } from '../src/people.mjs';
 import { many } from './many.mjs';
+import { impression } from '../src/parts.mjs';
+import { describePerson } from '../src/html.mjs';
 
 const make = async (t, source, { hidden, ...more } = {}) => {
   const dir = await mkdtemp(join(tmpdir(), 'credits-')); t.after(() => rm(dir, { recursive: true }));
@@ -19,8 +21,8 @@ test('시험 자료 한 편으로 모든 화면이 만들어집니다', async t 
   const { files, pages } = await make(t, await loadFixture());
   for (const p of ['/index.html', '/q/plants-best-general-3/index.html', '/find/index.html', '/p/naver/soungwoo7377/index.html', '/awards/2026-12-20/index.html', '/awards/index.html', '/about/index.html', '/q/index.html', '/c/houseplants/index.html', '/404.html', '/sitemap.xml', '/robots.txt', '/next.ics']) assert.ok(files.has(p), p);
   for (const [p, h] of pages) assert.ok(h.includes('시험 자료'), `${p}: 시험 자료라고 적습니다`);
-  const home = files.get('/index.html');
-  for (const word of ['거실에는 몬스테라가 가장 무난합니다.', '2020년에 쓴 글', '시나브로랩스', '누구의 글을 읽었는지 밝히지 않았습니다', '이 대답은 글 열여섯 편을 읽고', '그중 일곱 편은 혼자 쓴 글', 'https://www.genrank.com/ko-kr/q/plants-best-general-3', '2026년 12월 20일']) assert.ok(home.includes(word), word);
+  const home = files.get('/q/plants-best-general-3/index.html');
+  for (const word of ['거실에는 몬스테라가 가장 무난합니다.', '2020년에 쓴 글', '시나브로랩스', '누구의 글을 읽었는지 밝히지 않았습니다', '모두 16편입니다', '그중 개인 글은 7편', 'https://www.genrank.com/ko-kr/q/plants-best-general-3', '2026년 12월 20일']) assert.ok(home.includes(word), word);
   assert.match(files.get('/next.ics'), /DTSTART:20270103T120000Z/);
 });
 
@@ -59,17 +61,22 @@ test('폴더 아래의 주소에 올려도 안쪽 주소가 모두 그 폴더로
 test('화면마다 바깥 스크립트를 막는 규칙이 있고, 첫 스크립트는 그 규칙에 적혀 있습니다', async t => {
   const { pages, files } = await make(t, await loadFixture());
   for (const [p, h] of pages) assert.match(h, /<meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;/, p);
-  const home = files.get('/index.html'), [, inline] = home.match(/<script>([\s\S]*?)<\/script>/), { createHash } = await import('node:crypto');
-  assert.ok(home.includes(`sha256-${createHash('sha256').update(inline).digest('base64')}`));
+  for (const [p,h] of pages) {
+    assert.ok(h.includes("script-src &#39;self&#39;;"),p);
+    for (const [,attrs,code] of h.matchAll(/<script([^>]*)>([^]*?)<\/script>/g)) {
+      if (/application\/(ld\+)?json/.test(attrs)) JSON.parse(code);
+      else { assert.match(attrs,/src="\/js\//); assert.equal(code,''); }
+    }
+  }
 });
 
 test('자료가 나오는 모든 화면에 출처가 보이는 글로 있습니다', async t => {
   const { files } = await make(t, many());
   const seen = html => html.slice(html.indexOf('<body')).replace(/<(script|style|template)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
-  const pages = [...files].filter(([p]) => p.endsWith('.html') && p !== '/404.html');
+  const pages = [...files].filter(([p]) => p.endsWith('.html'));
   assert.ok(pages.length > 8);
   assert.deepEqual(pages.filter(([, html]) => !seen(String(html)).includes('출처: GenRank.com')).map(([p]) => p), []);
-  const scene = String(files.get('/index.html')).match(/<section class="carry"[\s\S]*?<\/section>/)[0];
+  const scene = String(files.get('/index.html')).match(/<section class="cover"[\s\S]*?<\/section>/)[0];
   assert.match(seen('<body' + scene), /출처: GenRank\.com/, '대답을 옮긴 첫 화면에도 있어야 합니다');
 });
 
@@ -88,7 +95,7 @@ test('대답 원문은 마지막 대사 한 문장만 옮깁니다', async t => 
 test('숨긴 사람은 어느 파일에도 없습니다', async t => {
   const { files } = await make(t, await loadFixture(), { hidden: ['https://blog.naver.com/soungwoo7377', 'site/sinabrolabs.kr'] });
   for (const [p, body] of files) { assert.ok(!/soungwoo7377|sinabrolabs/.test(p), p); if (!p.startsWith('/js/')) assert.ok(!/soungwoo7377|시나브로랩스|sinabrolabs/.test(String(body)), p); }
-  assert.ok(files.get('/index.html').includes('이 대답은 글 열네 편을 읽고'));
+  assert.ok(files.get('/q/plants-best-general-3/index.html').includes('모두 14편입니다'));
 });
 
 test('지난 주의 출연작이 이어지고, 다음 대답은 한 바퀴 돕니다', async t => {
@@ -109,7 +116,12 @@ test('찾기 자료는 아이디로도, 이름으로도, 영상 주소로도 찾
   assert.deepEqual(find('식물지식마스터'), ['youtube/@knowledgemastertips']);
   assert.deepEqual(find('youtu.be/Zr3jJkJkHRA'), ['youtube/@knowledgemastertips']);
   assert.equal(find('nobody'), undefined);
-  for (const p of show.people.values()) { const r = reelOf(p, true); assert.equal(r.rows.filter(x => x.me).length, 1, p.key); assert.ok(r.rows.length <= 11); }
+  assert.ok(![...files.keys()].some(k=>k.startsWith('/print/')));
+  for (const p of show.people.values()) {
+    const page = files.get('/p/'+p.key+'/index.html');
+    assert.ok(page.includes(impression(describePerson(p,show))),p.key);
+    assert.match(page,/src="\/js\/portraits\.js\?/);
+  }
 });
 
 test('자료 속의 꺾쇠와 스크립트는 글자로만 나옵니다', async t => {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hiddenSet, lastLine, peopleOf, sentences, toFilm, topName } from '../src/films.mjs';
-import { awards, share } from '../src/awards.mjs';
+import { frequent } from '../src/awards.mjs';
 import { fits, jobCount, pick } from '../src/pick.mjs';
 import { splitTitle } from '../src/people.mjs';
 import { closed, count, nextOpen, pieces, readBy, toward, weekday } from '../src/ko.mjs';
@@ -105,46 +105,22 @@ const week = [
   result('q4', { a: ['https://park.tistory.com/2'], d: [] }),
 ];
 
-test('시상식의 셈', () => {
-  const films = week.map(r => toFilm(r, { years: { 'naver/lee/221000000009': 2018, 'naver/kim/222000000001': 2020 } }));
-  const a = awards(films, { before: new Set(['naver/kim']) }), by = Object.fromEntries(a.list.map(x => [x.name, x]));
-  assert.equal(by.각본상.winners[0].item.work, 'naver/kim/222000000001');
-  assert.match(by.각본상.winners[0].because, /대답 두 편/);
-  assert.equal(by.다작상.winners[0].item.person, 'naver/kim');
-  assert.equal(by.다작상.winners[0].item.films.length, 3);
-  assert.equal(by.공로상.winners[0].item.year, 2018);
-  assert.equal(by.앙상블상.winners[0].item.ais.size, 3);
-  assert.equal(by.신인상.winners[0].item.person, 'tistory/park');
-  assert.deepEqual(a.silent.find(s => s.ai === 'Claude'), { ai: 'Claude', answers: 4, silent: 3 });
-  assert.match(a.facts[0].text, /대답 네 편 가운데 한 편도 빠짐없이 혼자 쓴 글에 기댔습니다/);
+test('이번 주의 지문은 글쓴이별로 서로 다른 질문을 세고 AI마다 출처 없는 답을 셉니다', () => {
+  const films = week.map(r=>toFilm(r));
+  const a = frequent(films, films[0].week);
+  assert.equal(a.total,3);
+  assert.equal(a.leaders.length,1);
+  assert.equal(a.leaders[0].person,'naver/kim');
+  assert.equal(a.leaders[0].films.length,3);
+  assert.equal(a.leaders[0].articles.size,2);
+  assert.deepEqual(a.silent.find(s=>s.ai==='Claude'),{ai:'Claude',answers:4,silent:3});
 });
-
-test('사실은 고른 대답이 아니라 받은 대답 모두에서 셉니다', () => {
-  const none = ['x1', 'x2'].map(s => toFilm(result(s, { a: ['https://namu.wiki/w/' + s], b: [] }))), films = week.map(r => toFilm(r));
-  const a = awards(films, { all: [...films, ...none] });
-  assert.match(a.facts[0].text, /대답 여섯 편 가운데 네 편이 혼자 쓴 글에 기댔습니다/);
-  assert.match(a.facts[0].how, /4편 ÷ 살펴본 대답 6편/);
-  assert.equal(a.silent.find(s => s.ai === 'Gemini').silent, awards(films).silent.find(s => s.ai === 'Gemini')?.silent + 2);
-  assert.equal(a.films, 4);
-  // 상은 고른 대답 넷에서, 사실은 받은 대답 여섯에서 세므로 글의 수가 다릅니다. 무엇에서 센 수인지 말해야 합니다.
-  const many = new Set([...films, ...none].flatMap(f => f.credits.flatMap(c => c.people.flatMap(p => p.works.map(w => w.work))))).size;
-  assert.ok(many > a.works);
-  assert.match(a.facts[1].text, new RegExp(`^받은 대답 여섯 편이 읽은 글 ${pieces(many)} 가운데`));
-  assert.ok(a.facts[2].how.startsWith(`받은 대답 여섯 편이 읽은 글 ${pieces(many)}`));
-  assert.ok(!a.facts.some(f => /이름이 오른 글/.test(f.text + f.how)));
-  assert.equal(pick([...films, ...none]).all.length, 6);
+test('공동 최다는 모두 싣고 여럿이 쓰는 곳은 개인으로 세지 않습니다',()=>{
+  const a = frequent([toFilm(plants)]);
+  assert.equal(a.leaders.length,7);
+  const none = frequent([toFilm(result('q',{a:['https://namu.wiki/w/a']}))]);
+  assert.deepEqual(none.leaders,[]);
 });
-
-test('드릴 만한 근거가 없으면 상을 비웁니다', () => {
-  const a = awards([toFilm(plants)]);
-  assert.deepEqual(a.list.map(x => x.winners.length), [0, 0, 0, 0, 0]);
-  assert.match(a.list[4].none, /첫 명단/);
-  const many = awards([1, 2].map(n => toFilm(result('q' + n, { a: ['a', 'b', 'c', 'd'].map(x => N('id' + x)) }))));
-  assert.match(many.list[0].none, /같은 수가 네 편이라/);
-});
-
-test('열 편 가운데 몇 편', () => assert.deepEqual([share(7, 10), share(1, 100), share(99, 100)], ['일곱 편', '한 편이 되지 않는 셈', '아홉 편이 넘는 셈']));
-
 test('고르기: 혼자 쓴 글 셋, 맡은 일 셋, 카테고리를 돌아가며', () => {
   const good = (slug, cat, extra = []) => toFilm(result(slug, { a: [N(slug + 'x'), N(slug + 'y'), N(slug + 'z'), 'https://namu.wiki/w/' + slug, 'https://cafe.naver.com/a/' + slug, ...extra], d: [] }, { categories: [cat] }));
   const thin = toFilm(result('thin', { a: [N('one')] }));

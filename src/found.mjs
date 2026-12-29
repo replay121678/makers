@@ -118,7 +118,7 @@ export function unsourced(results) {
 }
 
 export function empties(films, { max = Infinity } = {}) {
-  return films.filter(f => f.solo <= 1).sort((a, b) => a.solo - b.solo || b.works - a.works).slice(0, max);
+  return films.filter(f => !f.credits.some(c => c.job === '각본' && c.people.some(p => p.person))).sort((a, b) => a.solo - b.solo || b.works - a.works).slice(0, max);
 }
 
 // 근거로 보여 줄 질문과 실제로 만들 대답 화면을 같은 차례로 고릅니다.
@@ -129,35 +129,29 @@ export function evidence(fact) {
   return [...first.values()].slice(0, 8);
 }
 
-function oldest(prize, results, films) {
-  const items = [], questions = new Map(results.map(r => [r.question.slug, r]));
-  const bySlug = new Map(films.map(f => [f.slug, f]));
-  for (const { item: w } of prize.winners) for (const f of w.films) {
-    // 상에는 여러 대답의 AI가 모여 있으므로 이 질문에서 이 글을 읽은 AI만 적습니다.
-    const film = bySlug.get(f.slug) || f;
-    const work = film.credits.flatMap(c => c.people).flatMap(p => p.works).find(x => x.work === w.work);
-    if (!work) continue;
-    const item = { ...ask(film), writer: w.who.name, ais: [], url: w.url, title: w.title };
-    const result = questions.get(film.slug);
-    const picks = new Map();
-    if (result) for (const { ai, entities } of answers([result])) picks.set(ai, entities);
-    for (const ai of work.ais) mention(item, ai, picks.get(ai) || []);
-    items.push(item);
+function oldest(films) {
+  const works = new Map();
+  for (const f of films) for (const c of f.credits) for (const p of c.people) for (const w of p.works) {
+    if (!w.year || ['기록', '장소'].includes(c.job)) continue;
+    const row = works.get(w.work) || { year: w.year, items: [], ais: new Set() };
+    row.items.push({ ...ask(f), writer: p.name, ais: w.ais, url: w.url, title: w.title });
+    w.ais.forEach(ai => row.ais.add(ai));
+    works.set(w.work, row);
   }
-  return items;
+  return [...works.values()].sort((a,b) => a.year - b.year || b.items.length - a.items.length || b.ais.size - a.ais.size)[0];
 }
 
-export function discoveries({ results, films = [], awards }) {
+export function discoveries({ results, films = [] }) {
   const held = selfHeld(results), [wide] = wanderers(results, held), none = unsourced(results);
   const list = [], names = new Set(held.items.map(x => key(x.name)));
   if (names.size >= 3) list.push({
-    id: 'selfHeld', headline: `AI가 앞자리에 꼽은 ${pieces(names.size, '곳')}은 제 이름을 제가 받치고 있습니다`,
+    id: 'selfHeld', headline: `AI가 앞자리에 꼽은 ${pieces(names.size, '곳')}은 같은 답에 자기 누리집도 인용됐습니다`,
     how: 'AI가 처음 세 자리에 꼽은 곳 가운데 같은 답에서 그곳의 글을 읽은 경우를 찾아 같은 이름은 한 번만 세었습니다. 이름과 누리집 주소의 영문이 같은 것만 세었으므로 실제로는 더 많을 수 있습니다',
     items: held.items,
   });
   if (wide) list.push({
-    id: 'wanderers', headline: `누리집 하나가 서로 다른 분야 ${pieces(wide.categories.length, '가지')}의 대답을 함께 받치고 있습니다`,
-    how: '기타로 분류된 누리집마다 글을 읽은 질문을 큰 갈래로 묶었습니다. GenRank.com과 제 이름을 받친 곳을 빼고 가장 많은 갈래에 걸친 곳을 골랐습니다',
+    id: 'wanderers', headline: `서로 다른 분야 ${pieces(wide.categories.length, '가지')}에서 같은 누리집을 인용했습니다`,
+    how: '기타로 분류된 누리집마다 글을 읽은 질문을 큰 갈래로 묶었습니다. GenRank.com과 자기 누리집이 인용된 곳을 빼고 가장 많은 갈래에 걸친 곳을 골랐습니다',
     items: wide.items,
   });
   if (none.questions) list.push({
@@ -165,10 +159,7 @@ export function discoveries({ results, films = [], awards }) {
     how: 'AI가 답했지만 출처를 하나도 달지 않은 경우를 찾았습니다. 한 질문에 그런 답이 여럿이어도 한 번만 세었습니다',
     items: none.items,
   });
-  const prize = awards?.list?.find(p => p.name === '공로상');
-  if (prize?.winners.length) {
-    const items = oldest(prize, results, films);
-    if (items.length) list.push({ id: 'old', headline: `${prize.winners[0].item.year}년에 쓴 글이 지금도 대답을 받치고 있습니다`, how: prize.how, items });
-  }
+  const old = oldest(films);
+  if (old) list.push({ id: 'old', headline: `${old.year}년에 쓴 글을 이번 주에도 인용했습니다`, how: '쓴 해를 아는 글 중 가장 오래된 글을 골랐습니다. 같은 해라면 인용한 질문 수와 AI 수가 많은 글부터 보았습니다', items: old.items });
   return list;
 }

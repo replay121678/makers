@@ -132,7 +132,7 @@ export function toFilm(result, ctx = {}) {
   const all = [...works.values()], q = result.question;
   return {
     slug: q.slug, question: q.text, categories: q.categories || [], week: result.week_start, test,
-    line: lastLine(result), credits,
+    line: lastLine(hidden.size ? visibleResults([result],ctx)[0] : result), credits,
     voices: [...voices.filter(v => !v.silent), ...voices.filter(v => v.silent)],
     works: all.length, solo: all.filter(w => jobOf(w.job).solo).length,
   };
@@ -141,3 +141,6 @@ export function toFilm(result, ctx = {}) {
 export const peopleOf = film => film.credits.flatMap(c => c.people);
 export const questionPage = film => `https://www.genrank.com/ko-kr/q/${encodeURIComponent(film.slug)}`;
 export const categoryPage = key => `https://www.genrank.com/ko-kr/c/${encodeURIComponent(key)}`;
+
+// 주소로 글쓴이를 구별할 수 있는 개인 글만 지문으로 셉니다.
+export const writers = film => peopleOf(film).filter(p => p.person && jobOf(p.job).solo);

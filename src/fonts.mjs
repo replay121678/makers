@@ -64,3 +64,12 @@ export async function printFonts({ dir = 'data/fonts' } = {}) {
   }
   return out;
 }
+
+export async function proofFonts(dir) {
+  const files = new Map(), css = [];
+  for (const face of FACES) {
+    files.set(face.print, await readFile(join(dir, face.print)));
+    css.push(`@font-face{font-family:'${face.family}';font-weight:${face.weight};font-display:swap;src:url(fonts/${face.print}) format('truetype')}`);
+  }
+  return {files, css:css.join('\n'), preload: FACES.slice(0,2).map(f=>'/fonts/'+f.print)};
+}
