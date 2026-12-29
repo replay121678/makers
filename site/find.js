@@ -91,3 +91,4 @@ const asked = new URLSearchParams(location.search).get('q');
 if (asked) { box.value = asked; update(); search(asked); }
 else if (preview && matchMedia('(hover: hover)').matches) box.focus({preventScroll:true});
 if (!asked) update();
+form.dataset.ready = '1';

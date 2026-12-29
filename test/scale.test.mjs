@@ -21,7 +21,9 @@ test('큰 자료 전체 발행과 표지의 전송량 및 390px WebKit 시간',a
   assert.deepEqual([show.films.size,show.people.size,show.facts.answers,show.facts.wall.size],[1100,4600,6700,4600]);
   const bytes = list=>list.reduce((sum,[,value])=>sum+Buffer.byteLength(value),0);
   const all = [...files], home = files.get('/index.html');
-  assert.ok(!home.includes('author_'));
+  assert.equal((home.match(/author_/g)||[]).length,2);
+  assert.ok(files.has('/notes.json'));
+  assert.ok(!files.has('/wall.png') && !files.has('/wall-small.png') && !files.has('/wall.svg'));
   assert.equal(all.filter(([k])=>k.startsWith('/print/')).length,0);
   assert.equal(all.filter(([k,h])=>k.startsWith('/p/') && /id="portrait"[^>]+data-portrait=/.test(h) && h.includes('/js/portraits.js?')).length,4600);
   assert.equal(all.filter(([k])=>k.startsWith('/og/p/')).length,4600);
@@ -35,7 +37,7 @@ test('큰 자료 전체 발행과 표지의 전송량 및 390px WebKit 시간',a
   let release;
   server.off('request',send);
   server.on('request',(req,res)=>{
-    if (req.url==='/wall-small.png?delay') {
+    if (req.url.startsWith('/js/notes.js?delay')) {
       release = ()=>send(req,res);
       return;
     }
@@ -45,18 +47,20 @@ test('큰 자료 전체 발행과 표지의 전송량 및 390px WebKit 시간',a
   const b = await pipeWebKit(1);
   try {
     for (let i=0;i<3;i++) {
-      await b.open('http://127.0.0.1:'+server.address().port+'/?trial='+i,{width:390,height:780,init:`addEventListener('DOMContentLoaded',async()=>{
-        const img=document.querySelector('.wall');
-        if(!img)return;
-        await img.decode();
-        requestAnimationFrame(()=>requestAnimationFrame(()=>window.drawn=performance.now()));
+      await b.open('http://127.0.0.1:'+server.address().port+'/?trial='+i,{width:390,height:780,init:`addEventListener('DOMContentLoaded',()=>{
+        const check=()=>{
+          const c=document.querySelector('#ink');
+          if(c?.dataset.ready)requestAnimationFrame(()=>requestAnimationFrame(()=>window.drawn=performance.now()));
+          else requestAnimationFrame(check);
+        };
+        check();
       })`,ready:"window.drawn>0"});
       times.push(await b.evaluate('window.drawn'));
     }
-    // 서버에서 그림을 아직 보내지 않았을 때 문장과 입력, 제출이 모두 동작해야 합니다.
-    await writeFile(join(out,'slow.html'),home.replace('/wall-small.png','/wall-small.png?delay'));
+    // 서버에서 표지 스크립트를 아직 보내지 않았을 때도 문장, 각주 링크와 입력, 제출이 모두 동작해야 합니다.
+    await writeFile(join(out,'slow.html'),home.replace(/\/js\/notes\.js\?[^"]+/,'/js/notes.js?delay'));
     await b.open('http://127.0.0.1:'+server.address().port+'/slow.html',{
-      width:390,height:780,init:"addEventListener('DOMContentLoaded',()=>window.usable=true)",ready:'!!window.usable'
+      width:390,height:780,ready:"document.querySelector('#find')?.dataset.ready==='1' && document.querySelectorAll('#notes a').length===2"
     });
     assert.ok(release);
     const acts = await b.evaluate(`(()=>{
@@ -64,15 +68,15 @@ test('큰 자료 전체 발행과 표지의 전송량 및 390px WebKit 시간',a
       input.form.requestSubmit();
       input.focus();
       input.value='author_10';
-      return [document.querySelector('h1').innerText.includes('4,600'),document.activeElement===input,
-        document.querySelector('.answer').innerText.includes('주소를 넣어 주십시오'),document.querySelector('.wall').complete]
+      return [document.querySelector('h1').innerText.includes('4,600'),document.querySelectorAll('#notes a').length===2,
+        document.activeElement===input,document.querySelector('.answer').innerText.includes('주소를 넣어 주십시오'),!document.querySelector('#ink').dataset.ready]
     })()`);
-    assert.deepEqual(acts,[true,true,true,false]);
+    assert.deepEqual(acts,[true,true,true,true,true]);
   } finally { await release?.(); await b.close();server.close(); }
-  assert.ok(requests.has('/wall-small.png') && !requests.has('/wall.png'));
+  assert.ok(requests.has('/js/notes.js'));
   assert.ok(![...requests].some(url=>url.endsWith('.json')));
   const first = all.filter(([path])=>path==='/index.html' || (requests.has(path) && /\.(css|js)$/.test(path)));
   const size = bytes(first);
-  console.log({buildMs,files:files.size,total:bytes(all),shards:shards.length,subset:bytes(all.filter(([k])=>!k.startsWith("/fonts/") && !k.endsWith(".png"))),html:Buffer.byteLength(home),size,mobile:files.get('/wall-small.png').length,wall:files.get('/wall.png').length,fonts:[...requests].filter(p=>p.includes('fonts/')).length,times});
+  console.log({buildMs,files:files.size,total:bytes(all),shards:shards.length,subset:bytes(all.filter(([k])=>!k.startsWith("/fonts/") && !k.endsWith(".png"))),html:Buffer.byteLength(home),size,notesJson:Buffer.byteLength(files.get('/notes.json')),fonts:[...requests].filter(p=>p.includes('fonts/')).length,times});
   limit(size,times.sort((a,b)=>a-b)[1]);
 });

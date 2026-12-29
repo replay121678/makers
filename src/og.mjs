@@ -9,7 +9,6 @@ import { drawStrokes, strokeSVG } from './strokes.mjs';
 import { drawText, lettering, resvg, textSVG } from './lettering.mjs';
 import { eachFile } from './size.mjs';
 import { indexedPNG } from './png.mjs';
-import { proofWall, wallSVG } from './wall.mjs';
 
 const paper = '#f5f1e5', red = '#a22215', black = '#1b1916', cream = '#fff4da';
 function palette(background, ink, stroke) {
@@ -71,37 +70,13 @@ async function store(path, bytes) {
   await rename(path+'.part',path);
 }
 
-export async function artwork({dir, fonts, webkit, png, wallNames, put}) {
-  const stats = {rendered:0, reused:0, seeds:0, wall:0};
+export async function artwork({dir, fonts, webkit, png, put}) {
+  const stats = {rendered:0, reused:0, seeds:0};
   const curves = await version('../site/ridges.js','../site/print.js');
   const fontKey = fonts ? (await Promise.all(fonts.map(async f=>hash(await readFile(f))))).join('') : '';
   const engine = (webkit ? 'webkit' : 'resvg')+fontKey;
   const cache = new Set(await readdir(dir).catch(e=>{ if (e.code!=='ENOENT') throw e; return []; }));
   if (png || fonts) await mkdir(dir,{recursive:true});
-
-  async function wall() {
-    if (!fonts) {
-      put('/wall.svg',wallSVG(wallNames));
-      return 'svg';
-    }
-    const key = hash(engine+curves+await version('./wall.mjs','./lettering.mjs')+JSON.stringify(wallNames));
-    const names = [key+'.png',key+'-small.png'];
-    let pair;
-    if (names.every(n=>cache.has(n))) pair = await Promise.all(names.map(n=>readFile(join(dir,n))));
-    else {
-      const svg = wallSVG(wallNames);
-      if (webkit) pair = await proofWall(svg,fonts.at(-1));
-      else {
-        const paint = await resvg(await Promise.all(fonts.map(f=>readFile(f))));
-        pair = [paint(svg),paint(svg.replace('width="1280" height="800"','width="640" height="400"'))];
-      }
-      stats.wall = 2;
-      await Promise.all(names.map((n,i)=>store(join(dir,n),pair[i])));
-    }
-    put('/wall.png',pair[0]);
-    put('/wall-small.png',pair[1]);
-    return 'png';
-  }
 
   async function cards(jobs) {
     const style = hash(engine+curves+await version('./og.mjs','./strokes.mjs','./lettering.mjs','./png.mjs'));
@@ -165,5 +140,5 @@ export async function artwork({dir, fonts, webkit, png, wallNames, put}) {
     }
     else for (const card of pending) await draw(card);
   }
-  return {wall:await wall(),cards,stats};
+  return {cards,stats};
 }

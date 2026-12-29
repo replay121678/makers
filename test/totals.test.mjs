@@ -48,7 +48,7 @@ test('발행을 제한해도 화면에 실은 질문, 사람, 정상 답, 인용
   for (const id of people) assert.ok(files.get('/p/naver/'+id+'/index.html').includes('서로 다른 글 1편'));
   assert.ok(files.get('/found/index.html').includes('다나와 · '+answers.length+'편'));
   assert.ok(files.get('/awards/index.html').includes('질문 '+n+'개에서 글쓴이 '+people.size+'명'));
-  assert.ok(files.get('/index.html').includes('질문 '+n+'개에 내놓은 대답 '+answers.length+'편'));
+  assert.ok(files.get('/index.html').replace(/<[^>]+>/g,'').includes('질문 '+n+'개에 AI 한 종이 내놓은 대답 '+answers.length+'편을 읽고 셌습니다.'));
 });
 
 test('주소에만 있는 아이디는 세지 않고 조사가 붙은 아이디를 문장 끝에서도 셉니다',()=>{
@@ -83,7 +83,7 @@ test('글쓴이가 없거나 한 명일 때와 출처가 없는 답이 한 편�
   assert.ok(files.get('/awards/index.html').includes('출처를 달지 않았습니다'));
   a.responses=[answer('writer의 기록',blog('writer'))];
   const one=(await make(t,source)).files;
-  assert.ok(one.get('/index.html').includes('1명이었습니다.'));
+  assert.ok(one.get('/index.html').includes('각주는 1명이 썼습니다.'));
   assert.ok(one.get('/q/ask-0/index.html').includes('글쓴이 1명의 개인 글'));
   assert.ok(one.get('/found/index.html').includes('대답은 1편이었습니다.'));
 });

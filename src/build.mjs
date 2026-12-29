@@ -18,9 +18,10 @@ import { describePerson, filmPage, filmPath, findPage, homePage, personPage, per
 import { printFonts, webFonts, proofFonts } from './fonts.mjs';
 import { artwork, layout } from './og.mjs';
 import { measure } from './counts.mjs';
+import { coverNotes } from './notes.mjs';
 import { Output } from './output.mjs';
 import { routes } from './paths.mjs';
-import { categoryPath } from './parts.mjs';
+import { categoryPath, safeJSON } from './parts.mjs';
 import { checkPlanned, eachFile, fileList, measureSite } from './size.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -142,8 +143,7 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
   const webkit = show.test && haveWebKit && (!png || !haveResvg);
   const fonts = png && !show.test ? await printFonts({dir:cache}) :
     png || (localFonts && webkit) ? ['NotoSerifKR-Black.ttf','GothicA1-ExtraBold.ttf'].map(f=>join(fontDir,f)) : null;
-  const art = await artwork({dir:join(data,'og'), fonts, webkit, png, wallNames:[...show.facts.wall.values()], put});
-  site.wall = art.wall;
+  const art = await artwork({dir:join(data,'og'), fonts, webkit, png, put});
 
   const order = seasons[0].films, peopleAt = new Map(), filmAt = new Map();
   site.people = new Map();
@@ -152,9 +152,11 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
     site.people.set(p.key, who);
     peopleAt.set(personPath(p.key,site), who);
   }
+  const notes = coverNotes(show, site, base);
+  put('/notes.json', safeJSON(notes.json));
   const render = () => {
     pages.length = 0;
-    add('/',homePage(site,show.facts,order[0],show.empty));
+    add('/',homePage(site,show.facts,order[0],show.empty,notes));
     for (const film of films.values()) {
       const i = order.indexOf(film), path = filmPath(film,site);
       filmAt.set(path,film);

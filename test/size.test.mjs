@@ -101,10 +101,11 @@ test('실제 4비트 공유 PNG가 열리며 자리별로 한 장이고, 이름�
     assert.deepEqual(await b.evaluate('[document.images[0].naturalWidth,document.images[0].naturalHeight]'),[1200,630]);
   } finally { await b.close();server.close(); }
   const warm=await make();
-  assert.deepEqual(warm.art,{rendered:0,reused:cards.length,seeds:0,wall:0});
+  assert.deepEqual(warm.art,{rendered:0,reused:cards.length,seeds:0});
   assert.equal(warm.written,0);
   source.names['naver/soungwoo7377']={name:'달라진 이름'};
   const changed=await make();
-  assert.deepEqual(changed.art,{rendered:1,reused:cards.length-1,seeds:0,wall:2});
+  assert.deepEqual(changed.art,{rendered:1,reused:cards.length-1,seeds:0});
+  assert.ok(!changed.files.has('/wall.png') && !changed.files.has('/wall-small.png') && !changed.files.has('/wall.svg'));
   assert.deepEqual(cards.filter(([k,bytes])=>!bytes.equals(changed.files.get(k))).map(([k])=>k),['/og/p/naver/soungwoo7377.png']);
 });

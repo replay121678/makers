@@ -60,7 +60,7 @@ test('로컬 WebKit으로 화면, 찾기, 고장, 저장, 스크립트 끄기를
       for(const issue of issues) errors.push(name+' '+issue);
       if(name==='field') assert.ok(await run("document.querySelector('.field canvas[data-ready]')?.offsetWidth>0"));
       if(name==='home') {
-        assert.ok(await run("document.querySelector('.entry').getBoundingClientRect().bottom<=innerHeight"));
+        assert.ok(await run("document.querySelector('.cover-find').getBoundingClientRect().bottom<=innerHeight"));
         assert.equal(await run(`getComputedStyle(document.querySelector('.toc')).display==='none'`),width<=768);
         await run(`document.body.insertAdjacentHTML('beforeend','<button style="min-height:0;height:18px;font-size:12px;width:2500px;max-width:none">x</button>');true`);
         const bad = await run(audit);

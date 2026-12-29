@@ -29,7 +29,7 @@ ${picture ? `<meta property="og:image" content="${esc(picture)}"><meta property=
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 ${site.preload.map(f => `<link rel="preload" href="${f}" as="font" type="font/${f.endsWith('.ttf')?'ttf':'woff2'}" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="/app.css?${site.version}">
-<noscript><style>#find,label:has(.choices),.impression,.stamp,canvas,#save[hidden],.identity>p:first-child{display:none!important}.alone,.scene,.week{min-height:0}[data-field][hidden]{display:block!important}</style></noscript>
+<noscript><style>#find,label:has(.choices),.impression,.stamp,canvas,#lead,#save[hidden],.identity>p:first-child{display:none!important}.alone,.scene,.week,.cover{min-height:0;height:auto}.cover-foot{position:static;margin:24px var(--margin)}[data-field][hidden]{display:block!important}</style></noscript>
 <script type="application/ld+json">${safeJSON(meta)}</script>
 ${['foot', ...scripts].map(s => `<script type="module" src="/js/${s}.js?${site.version}"></script>`).join('\n')}
 </head>
@@ -43,12 +43,12 @@ ${['foot', ...scripts].map(s => `<script type="module" src="/js/${s}.js?${site.v
 </body></html>`;
 }
 
-export function homePage(site, facts, first, empty) {
-  const body = coverArt({ ...facts, site }) + `<div class="sheet sequel">${results(site,empty)}
+export function homePage(site, facts, first, empty, notes) {
+  const body = coverArt({ ...facts, site, notes }) + `<div class="sheet sequel">${searchForm(site)}${results(site,empty)}
 <p>대답마다 인용한 개인 글 주소를 중복 없이 세고 글쓴이는 계정별로 한 번만 셌습니다.</p>
 <a class="line" href="/found/">불린 이름과 근거 보기</a><a href="${filmPath(first,site)}" id="next">${esc(first.question)} →</a>
 ${out(questionPage(first),'GenRank.com에서 보기')}</div>`;
-  return page(site,{path:'/', title:'만든 사람들 | AI가 인용한 글쓴이의 지문', desc:`${longDay(site.week)}에 측정한 대답 ${num(facts.answers)}편에서 AI가 인용한 글을 보세요. 블로그와 채널 주소로 내 지문을 찾을 수 있습니다.`, body, here:'', scripts:['find'],type:'WebSite'});
+  return page(site,{path:'/', title:'만든 사람들 | AI가 인용한 글쓴이의 지문', desc:`${longDay(site.week)}에 측정한 대답 ${num(facts.answers)}편에서 AI가 인용한 글을 보세요. 블로그와 채널 주소로 내 지문을 찾을 수 있습니다.`, body, here:'', cls:'front', scripts:['find','notes'],type:'WebSite'});
 }
 
 export function findPage(site, empty) {

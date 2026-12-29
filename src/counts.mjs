@@ -16,7 +16,7 @@ export function calls(text, name) {
 // 영상을 올린 채널은 회사인지 개인인지 알 수 없어 어느 쪽으로도 세지 않습니다.
 const institution = p => p.person && p.job !== '촬영' && !jobOf(p.job)?.solo;
 export function measure(results, ctx) {
-  const wall = new Map(), companies = new Map(), called = new Set(), ais = new Set();
+  const wall = new Map(), companies = new Map(), called = new Map(), ais = new Set();
   let answers = 0, citations = 0, named = 0, orgsNamed = 0;
   for (const { question, responses, models } of results) {
     const names = new Map(models?.map(m => [m.model_id, m.name]));
@@ -38,7 +38,7 @@ export function measure(results, ctx) {
         const id = p.id.toLowerCase().replace(/^@/, '');
         if (id && body.some(word => word === id ||
           ['의','은','는','이','가','을','를','님'].some(end => word === id + end))) {
-          called.add(p.person);
+          if (!called.has(p.person)) called.set(p.person, question.slug);
           found = true;
         }
       }
@@ -53,5 +53,5 @@ export function measure(results, ctx) {
     }
   }
   const orgs = [...companies.values()].sort((a, b) => b.count - a.count);
-  return { people: wall.size, wall, orgs, orgsNamed, called: called.size, named, questions: results.length, citations, answers, ais: ais.size };
+  return { people: wall.size, wall, orgs, orgsNamed, called: called.size, calledIn: called, named, questions: results.length, citations, answers, ais: ais.size };
 }

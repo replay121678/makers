@@ -40,7 +40,7 @@ try {
   const first = await measure(1);
   const again = await measure(1);
   const third = await measure(3);
-  assert.deepEqual([again.bytes,again.art.rendered,again.art.seeds,again.art.wall,again.written],[first.bytes,0,0,0,0]);
+  assert.deepEqual([again.bytes,again.art.rendered,again.art.seeds,again.written],[first.bytes,0,0,0]);
   assert.ok(first.bytes<400_000_000 && first.seconds<360 && again.seconds<90);
   assert.ok(first.average<45_000 && third.average<45_000);
 } finally {
