@@ -22,7 +22,7 @@ test('시험 자료 한 편으로 모든 화면이 만들어집니다', async t 
   for (const p of ['/index.html', '/q/plants-best-general-3/index.html', '/find/index.html', '/p/naver/soungwoo7377/index.html', '/awards/2026-12-20/index.html', '/awards/index.html', '/about/index.html', '/q/index.html', '/c/houseplants/index.html', '/404.html', '/sitemap.xml', '/robots.txt', '/next.ics']) assert.ok(files.has(p), p);
   for (const [p, h] of pages) assert.ok(h.includes('시험 자료'), `${p}: 시험 자료라고 적습니다`);
   const home = files.get('/q/plants-best-general-3/index.html');
-  for (const word of ['거실에는 몬스테라가 가장 무난합니다.', '2020년에 쓴 글', '시나브로랩스', '누구의 글을 읽었는지 밝히지 않았습니다', '모두 16편입니다', '그중 개인 글은 7편', 'https://www.genrank.com/ko-kr/q/plants-best-general-3', '2026년 12월 20일']) assert.ok(home.includes(word), word);
+  for (const word of ['거실에는 몬스테라가 가장 무난합니다.', '2020년에 쓴 글', '시나브로랩스', '누구의 글을 읽었는지 밝히지 않았다', '덜어 내니 16편이 남았다', '그 가운데 개인이 쓴 글은 7편', 'https://www.genrank.com/ko-kr/q/plants-best-general-3', '2026년 12월 20일']) assert.ok(home.includes(word), word);
   assert.match(files.get('/next.ics'), /DTSTART:20270103T120000Z/);
 });
 
@@ -95,7 +95,7 @@ test('대답 원문은 마지막 대사 한 문장만 옮깁니다', async t => 
 test('숨긴 사람은 어느 파일에도 없습니다', async t => {
   const { files } = await make(t, await loadFixture(), { hidden: ['https://blog.naver.com/soungwoo7377', 'site/sinabrolabs.kr'] });
   for (const [p, body] of files) { assert.ok(!/soungwoo7377|sinabrolabs/.test(p), p); if (!p.startsWith('/js/')) assert.ok(!/soungwoo7377|시나브로랩스|sinabrolabs/.test(String(body)), p); }
-  assert.ok(files.get('/q/plants-best-general-3/index.html').includes('모두 14편입니다'));
+  assert.ok(files.get('/q/plants-best-general-3/index.html').includes('덜어 내니 14편이 남았다'));
 });
 
 test('지난 주의 출연작이 이어지고, 다음 대답은 한 바퀴 돕니다', async t => {

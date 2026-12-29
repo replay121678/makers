@@ -7,13 +7,13 @@ const amount = k => k <= 20 ? `${count(k)} 명` : `${num(k)}명`;
 export function coverArt(facts) {
   const { site, people, called, questions, answers, ais, notes } = facts;
   const aiText = ais <= 10 ? `${count(ais)} 종` : `${num(ais)}종`;
-  const foot = `질문 ${num(questions)}개에 AI ${aiText}이 내놓은 <span>대답 ${num(answers)}편을 읽고 셌습니다. ${out(HOME, '출처: GenRank.com', 'cover-source')}</span>`;
+  const foot = `질문 ${num(questions)}개에 AI ${aiText}이 내놓은 <span>대답 ${num(answers)}편을 읽고 셌다. ${out(HOME, '출처: GenRank.com', 'cover-source')}</span>`;
   if (!people) {
     return `<section class="cover">
 <div id="copy">
-<h1><span>이번 측정에서 AI의 대답에</span> <span>개인 글이 인용된 이는</span> <span>한 명도 없었습니다.</span></h1>
+<h1><span>이번 측정에서 AI의 대답에</span> <span>개인 글이 인용된 이는</span> <span>한 명도 없었다.</span></h1>
 <div id="intro">
-<p id="rule">한 주 동안 AI의 대답에 인용된<br> 개인 글이 없었습니다.</p>
+<p id="rule">한 주 동안 AI가 출처로 단<br> 개인 글은 없었다.</p>
 <a class="cover-find" href="/find/">내가 쓴 글도 있을까</a>
 </div>
 </div>
@@ -27,16 +27,16 @@ export function coverArt(facts) {
   ).join('');
   const redLink = called === 1 && plate.red?.slug ? filmPath({ slug: plate.red.slug }, site) : '/found/';
   const redCopy = called === 1
-    ? `대답에 아이디가 적힌 사람은 <a class="cover-credit" href="${redLink}">한 명</a>입니다.`
-    : `대답에 아이디가 적힌 <a class="cover-credit" href="/found/">${amount(called)}</a> 가운데 한 명입니다.`;
+    ? `대답에 아이디가 적힌 사람은 <a class="cover-credit" href="${redLink}">한 명</a>이다.`
+    : `대답에 아이디가 적힌 <a class="cover-credit" href="/found/">${amount(called)}</a> 가운데 한 명이다.`;
   const redBlock = plate.red
     ? `<p id="one"><b><a href="${personPath(plate.red.key, site)}">${esc(plate.red.title)}</a></b>${redCopy}</p>`
     : '';
   return `<section class="cover">
 <div id="copy">
-<h1><span>본문은 AI가 썼고,${ref(1)}</span> <span>각주는 ${num(people)}명이 썼습니다.${ref(2)}</span></h1>
+<h1><span>본문은 AI가 썼고,${ref(1)}</span> <span>각주는 ${num(people)}명이 썼다.${ref(2)}</span></h1>
 <div id="intro">
-<p id="rule">한 주 동안 AI의 대답에 인용된 글을<br> 쓴 ${people === 1 ? '사람입니다' : '사람들입니다'}. 줄 하나가 한 사람입니다.</p>
+<p id="rule">한 주 동안 AI가 출처로 단<br> 글의 주인${people === 1 ? '이다' : '들이다'}. 줄 하나가 한 사람이다.</p>
 <a class="cover-find" href="/find/">내가 쓴 글도 있을까</a>
 </div>
 </div>

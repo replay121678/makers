@@ -145,7 +145,7 @@ test('지난주 글이 줄거나 바뀌었을 때와 전주 기록이 없을 때
   data.weeks.push(previous);
   const {files}=await make(t,data);
   const less=files.get('/p/naver/soungwoo7377/index.html');
-  assert.match(less,/지난주에 인용된 글 1편은 이번에 빠졌습니다/);
+  assert.match(less,/지난주에 인용된 글 1편은 이번에 빠졌다/);
   assert.doesNotMatch(less,/[^\d]0편/);
   assert.doesNotMatch(files.get('/p/naver/dms8714/index.html'),/지난주/);
 });
@@ -179,5 +179,14 @@ test('지문 속 낱말은 잘리지 않고, 다른 결의 글자와 겹치지 �
     assert.ok(rows.flat().every(w => words.includes(w.word) && w.spots.length === [...w.word].length));
     for (let a = 0; a < spots.length; a++) for (let b = a + 1; b < spots.length; b++)
       if (spots[a][2] !== spots[b][2]) assert.ok((spots[a][0] - spots[b][0]) ** 2 + (spots[a][1] - spots[b][1]) ** 2 >= 49, '겹친 글자');
+  }
+});
+
+test('띄어쓰기 없는 긴 제목은 한 글자만 남지 않게 나눕니다', async () => {
+  const { even } = await import('../site/print.js');
+  for (let n = 15; n < 80; n++) {
+    const cut = even(Array(n).fill('가')), sizes = cut.map(w => w.length);
+    assert.equal(cut.join('').length, n);
+    assert.ok(Math.max(...sizes) <= 12 && Math.min(...sizes) >= 4, n + '글자: ' + sizes);
   }
 });

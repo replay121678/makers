@@ -12,9 +12,9 @@ export function personArt(person) {
 <text class="halo" font-size="${size}" text-anchor="middle"><textPath startOffset="50%" href="#arc">${esc(p.name)}</textPath></text><text font-size="${size}" text-anchor="middle"><textPath startOffset="50%" href="#arc">${esc(p.name)}</textPath></text>
 </svg></div>
 <div class="identity">
-<p>지문의 결마다<br>${p.title ? 'AI가 인용한 글의 제목과<br>':''}글쓴이의 이름을 새겼습니다.</p>
+<p>지문의 결마다<br>${p.title ? 'AI가 인용한 글의 제목과<br>':''}글쓴이의 이름을 새겼다.</p>
 <h1>${esc(p.name)}</h1>
-<p>${esc(p.where || p.id)}<br>AI가 서로 다른 글 ${num(p.count)}편을 인용했습니다.</p>
+<p>${esc(p.where || p.id)}<br>AI가 이 사람의 글 ${num(p.count)}편을 인용했다.</p>
 <div class="actions"><button id="save" hidden>지문 저장</button>${!p.past ? `<a href="${esc(credit.works[0].url)}" target="_blank" rel="noopener">원글 고치러 가기 ↗</a>` : ''}</div>
 <p id="saved" role="status"></p>
 <p class="change">${p.change}</p>

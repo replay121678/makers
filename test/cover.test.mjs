@@ -134,7 +134,7 @@ test('0명, 1명(불림·안 불림), 여러 명(0명·1명·여럿 불림)의 �
   const zero = (await buildSite(t, zeroSrc)).files;
   const zeroHtml = zero.get('/index.html');
   assert.ok(zeroHtml.includes('이번 측정에서 AI의 대답에'));
-  assert.ok(zeroHtml.includes('한 명도 없었습니다.'));
+  assert.ok(zeroHtml.includes('한 명도 없었다.'));
   assert.ok(zeroHtml.includes('href="/find/"'));
   assert.ok(zeroHtml.includes('출처: GenRank.com'));
   assert.ok(!zeroHtml.includes('<ol id="notes"'));
@@ -145,8 +145,8 @@ test('0명, 1명(불림·안 불림), 여러 명(0명·1명·여럿 불림)의 �
 
   // 1명 (안 불림, 제목 있음): 1 readable + 0 tide = 1, 붉은 글 없음
   const onePlain = (await buildSite(t, makeSource([{ id: 'solo1', title: '오래된 동네 서점 산책' }]))).files.get('/index.html');
-  assert.ok(onePlain.includes('각주는 1명이 썼습니다.'));
-  assert.ok(onePlain.includes('쓴 사람입니다.'));
+  assert.ok(onePlain.includes('각주는 1명이 썼다.'));
+  assert.ok(onePlain.includes('글의 주인이다.'));
   assert.ok(onePlain.includes('<sup>1</sup>') && !onePlain.includes('<sup>2</sup>'));
   assert.ok(!onePlain.includes('id="one"') && !onePlain.includes('id="lead"'));
   const onePlainData = JSON.parse(onePlain.match(/id="tide-data"[^>]*>([^<]+)/)[1]);
@@ -154,10 +154,10 @@ test('0명, 1명(불림·안 불림), 여러 명(0명·1명·여럿 불림)의 �
 
   // 1명 (불림, 제목 있음): 0 readable + 1 tide = 1, 붉은 제목 -> 사람 화면, 한 명 -> 질문 화면
   const oneCalled = (await buildSite(t, makeSource([{ id: 'solo2', title: '캠핑 화로대 완벽 비교 분석', called: true }]))).files.get('/index.html');
-  assert.ok(oneCalled.includes('각주는 1명이 썼습니다.'));
+  assert.ok(oneCalled.includes('각주는 1명이 썼다.'));
   assert.ok(oneCalled.includes('id="one"') && oneCalled.includes('id="lead"'));
   assert.ok(oneCalled.includes('<b><a href="/p/naver/solo2/">캠핑 화로대 완벽 비교 분석</a></b>'));
-  assert.ok(oneCalled.includes('대답에 아이디가 적힌 사람은 <a class="cover-credit" href="/q/q-0/">한 명</a>입니다.'));
+  assert.ok(oneCalled.includes('대답에 아이디가 적힌 사람은 <a class="cover-credit" href="/q/q-0/">한 명</a>이다.'));
   const oneCalledData = JSON.parse(oneCalled.match(/id="tide-data"[^>]*>([^<]+)/)[1]);
   assert.equal((oneCalled.match(/class="note"/g) || []).length + oneCalledData.lens.length, 1);
   assert.equal(oneCalledData.red, 0);
@@ -170,7 +170,7 @@ test('0명, 1명(불림·안 불림), 여러 명(0명·1명·여럿 불림)의 �
     { id: 'w4', title: '주식 투자 입문' },
   ]))).files;
   const multiNoneHtml = multiNone.get('/index.html');
-  assert.ok(multiNoneHtml.includes('각주는 4명이 썼습니다.'));
+  assert.ok(multiNoneHtml.includes('각주는 4명이 썼다.'));
   assert.ok(!multiNoneHtml.includes('id="one"') && !multiNoneHtml.includes('id="lead"'));
   const multiNoneData = JSON.parse(multiNoneHtml.match(/id="tide-data"[^>]*>([^<]+)/)[1]);
   assert.equal((multiNoneHtml.match(/class="note"/g) || []).length + multiNoneData.lens.length, 4);
@@ -200,8 +200,8 @@ test('0명, 1명(불림·안 불림), 여러 명(0명·1명·여럿 불림)의 �
     ],
   }))).files.get('/index.html');
   assert.ok(multiOne.includes('<b><a href="/p/brunch/campable/">캠핑 화로대 완벽 비교 분석</a></b>'));
-  assert.ok(multiOne.includes('대답에 아이디가 적힌 사람은 <a class="cover-credit" href="/q/called-q/">한 명</a>입니다.'));
-  assert.ok(multiOne.replace(/<[^>]+>/g, '').includes('질문 2개에 AI 한 종이 내놓은 대답 2편을 읽고 셌습니다. 출처: GenRank.com'));
+  assert.ok(multiOne.includes('대답에 아이디가 적힌 사람은 <a class="cover-credit" href="/q/called-q/">한 명</a>이다.'));
+  assert.ok(multiOne.replace(/<[^>]+>/g, '').includes('질문 2개에 AI 한 종이 내놓은 대답 2편을 읽고 셌다. 출처: GenRank.com'));
 
   // 여러 명, 3명 불림: 링크가 /found/로 갑니다.
   const multiMany = (await buildSite(t, makeSource([
@@ -211,7 +211,7 @@ test('0명, 1명(불림·안 불림), 여러 명(0명·1명·여럿 불림)의 �
     { id: 'n1', title: '주말에 찾아간 동네 서점' },
     { id: 'n2', title: '비 오는 날의 작은 박물관' },
   ]))).files.get('/index.html');
-  assert.ok(multiMany.includes('대답에 아이디가 적힌 <a class="cover-credit" href="/found/">세 명</a> 가운데 한 명입니다.'));
+  assert.ok(multiMany.includes('대답에 아이디가 적힌 <a class="cover-credit" href="/found/">세 명</a> 가운데 한 명이다.'));
   assert.ok(multiMany.includes('<b><a href="/p/naver/c1/">봄날의 한강 공원 산책</a></b>'));
 });
 

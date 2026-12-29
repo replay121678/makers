@@ -145,21 +145,21 @@ export function discoveries({ results, films = [] }) {
   const held = selfHeld(results), [wide] = wanderers(results, held), none = unsourced(results);
   const list = [], names = new Set(held.items.map(x => key(x.name)));
   if (names.size >= 3) list.push({
-    id: 'selfHeld', headline: `AI가 앞자리에 꼽은 ${pieces(names.size, '곳')}은 같은 답에 자기 누리집도 인용됐습니다`,
-    how: 'AI가 처음 세 자리에 꼽은 곳 가운데 같은 답에서 그곳의 글을 읽은 경우를 찾아 같은 이름은 한 번만 세었습니다. 이름과 누리집 주소의 영문이 같은 것만 세었으므로 실제로는 더 많을 수 있습니다',
+    id: 'selfHeld', headline: `AI가 앞자리에 꼽은 ${pieces(names.size, '곳')}은 같은 답에 자기 누리집도 인용됐다`,
+    how: 'AI가 처음 세 자리에 꼽은 곳 가운데 같은 답에 그곳의 누리집이 출처로 달린 경우를 찾았고, 같은 이름은 한 번만 셌다. 이름과 주소의 영문이 똑같은 것만 셌기 때문에 실제로는 더 많을 수 있다',
     items: held.items,
   });
   if (wide) list.push({
-    id: 'wanderers', headline: `서로 다른 분야 ${pieces(wide.categories.length, '가지')}에서 같은 누리집을 인용했습니다`,
-    how: '기타로 분류된 누리집마다 글을 읽은 질문을 큰 갈래로 묶었습니다. GenRank.com과 자기 누리집이 인용된 곳을 빼고 가장 많은 갈래에 걸친 곳을 골랐습니다',
+    id: 'wanderers', headline: `서로 다른 분야 ${pieces(wide.categories.length, '가지')}에서 같은 누리집을 인용했다`,
+    how: '기타로 분류된 누리집마다 그곳을 인용한 질문을 큰 갈래로 묶었다. GenRank.com과 자기 누리집이 인용된 곳을 빼니 이곳이 가장 많은 갈래에 걸쳐 있었다',
     items: wide.items,
   });
   if (none.questions) list.push({
-    id: 'unsourced', headline: `질문 ${pieces(none.all, '개')} 가운데 ${pieces(none.questions, '개')}에는 아무 글도 대지 않은 답이 섞여 있습니다`,
-    how: 'AI가 답했지만 출처를 하나도 달지 않은 경우를 찾았습니다. 한 질문에 그런 답이 여럿이어도 한 번만 세었습니다',
+    id: 'unsourced', headline: `질문 ${pieces(none.all, '개')} 가운데 ${pieces(none.questions, '개')}에는 아무 글도 대지 않은 답이 섞여 있었다`,
+    how: '답은 했지만 출처를 하나도 달지 않은 경우를 찾았다. 한 질문에 그런 답이 여럿이어도 한 번만 셌다',
     items: none.items,
   });
   const old = oldest(films);
-  if (old) list.push({ id: 'old', headline: `${old.year}년에 쓴 글을 이번 주에도 인용했습니다`, how: '쓴 해를 아는 글 중 가장 오래된 글을 골랐습니다. 같은 해라면 인용한 질문 수와 AI 수가 많은 글부터 보았습니다', items: old.items });
+  if (old) list.push({ id: 'old', headline: `${old.year}년에 쓴 글을 이번 주에도 인용했다`, how: '쓴 해를 아는 글 가운데 가장 오래된 것을 골랐다. 같은 해라면 더 많은 질문과 더 많은 AI가 인용한 글을 앞에 두었다', items: old.items });
   return list;
 }

@@ -69,10 +69,15 @@ export function setWords(lines, words) {
   }
   return out;
 }
+// 띄어쓰기가 없는 긴 제목은 마지막에 한 글자만 남지 않게 고르게 나눕니다.
+export function even(chars) {
+  const parts = Math.ceil(chars.length / 12), size = Math.ceil(chars.length / parts);
+  return Array.from({ length: parts }, (_, i) => chars.slice(i * size, (i + 1) * size).join(''));
+}
 export function printBody(seed, count, label, title, ink = '#bb2915', id = 'r') {
   const text = [clean(label), clean(title)].filter(Boolean).join(' · ') || '만든 사람들';
   // 띄어쓰기 없이 긴 제목은 결 하나에 다 들어가지 않으므로 열두 글자까지만 한 낱말로 봅니다.
-  const words = text.split(' ').flatMap(w => [...w].length > 14 && /[^ -~]/.test(w) ? [...w].reduce((all, c, i) => (i % 12 ? all[all.length - 1] += c : all.push(c), all), []) : [w]);
+  const words = text.split(' ').flatMap(w => [...w].length > 14 && /[^ -~]/.test(w) ? even([...w]) : [w]);
   const defs = [], type = [], lines = ridges(seed, count);
   for (const [i, row] of setWords(lines, words).entries()) {
     const path = id + i;

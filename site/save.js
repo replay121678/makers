@@ -18,7 +18,7 @@ function picture() {
   g.font = '900 108px "Noto Serif KR",serif';
   g.fillText(data.name,540,1460,960);
   g.font = '600 44px "Gothic A1",sans-serif';
-  g.fillText(`AI가 서로 다른 글 ${data.count}편을 인용했습니다.`,540,1575,970);
+  g.fillText(`AI가 이 사람의 글 ${data.count}편을 인용했다.`,540,1575,970);
   g.fillText(longDay(data.week)+' 측정'+(data.test?' · 시험 자료':''),540,1730);
   g.fillText('출처: GenRank.com',540,1800);
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b ? resolve(b) : reject(Error()),'image/png'));

@@ -157,7 +157,7 @@ test('로컬 WebKit으로 화면, 찾기, 고장, 저장, 스크립트 끄기를
     await run(`Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.fetch=()=>Promise.reject(Error());document.querySelector('.answer button').click();true`);
     await message('인터넷이 끊겨 찾지 못했습니다');
     await run(`delete navigator.onLine;window.fetch=real;document.querySelector('.answer button').click();true`);
-    await message('12월 27일 명단에는 없습니다');
+    await message('12월 27일 명단에는 없었다');
     assert.deepEqual(await run(audit),[]);
     assert.equal(await run(`document.querySelectorAll('[data-field]:not([hidden]) .copy').length`),3);
     await run(`const sel=document.querySelector('.choices');sel.value='society';sel.dispatchEvent(new Event('change',{bubbles:true}));true`);
@@ -191,20 +191,20 @@ test('로컬 WebKit으로 화면, 찾기, 고장, 저장, 스크립트 끄기를
     await until('location.href==='+JSON.stringify(url));
   });
   await t.test('없는 주소, 출처 없음과 늦은 측정',async()=>{
-    for(const [url,txt] of [['/p/naver/unknown/','명단에 없는 이름입니다'],['/q/absent/','그런 대답은 없습니다'],[routes.plants,'누구의 글을 읽었는지 밝히지 않았습니다']]) {
+    for(const [url,txt] of [['/p/naver/unknown/','명단에 없는 이름이다'],['/q/absent/','그런 대답은 없다'],[routes.plants,'누구의 글을 읽었는지 밝히지 않았다']]) {
       await open(url); await message(txt);
     }
     await open('/',390,{init:`Date.now=()=>Date.parse('2028-02-01T00:00:00Z')`});
-    await message('새 측정을 아직 받지 못했습니다');
+    await message('새 측정이 아직 오지 않아');
   });
   await t.test('근거가 부족하거나 지문이 없는 질문이 하나도 없을 때도 이유가 보입니다',async()=>{
     const short = await loadFixture(), item = short.weeks[0].results[0];
     item.responses = [{model_id:'one',status:'ok',entities:[],citations:[{url:'https://blog.naver.com/only/222123456789'}]}];
     await build({source:short,data,out:join(out,'case'),url:base+'/case',faces:false,og:false,log(){}});
     await open('/case/found/');
-    await message('근거를 모아 보여 드릴 만한 사실이 아직 없습니다');
+    await message('더 적어 둘 만한 일을 찾지 못했다');
     await open('/case/empty/');
-    await message('한 편도 인용하지 않은 질문이 없습니다');
+    await message('모든 질문에 지문이 하나씩은 찍혔다');
   });
   await t.test('그림 공유, 취소, 거절과 저장, 화면 이탈, 이미지 실패 및 같은 지문',async()=>{
     await open(routes.person);
@@ -220,7 +220,7 @@ test('로컬 WebKit으로 화면, 찾기, 고장, 저장, 스크립트 끄기를
     await message('그림을 보냈습니다');
     const check = result=>{
       assert.deepEqual(result.dim,[1080,1920]);
-      assert.deepEqual(result.lines,['만든 사람들','쓸모없는 지식 창고','AI가 서로 다른 글 2편을 인용했습니다.','2026년 12월 27일 측정 · 시험 자료','출처: GenRank.com']);
+      assert.deepEqual(result.lines,['만든 사람들','쓸모없는 지식 창고','AI가 이 사람의 글 2편을 인용했다.','2026년 12월 27일 측정 · 시험 자료','출처: GenRank.com']);
       assert.ok(result.stamps.length===1 && result.stamps[0]===drawing('tistory/same-id'));
     };
     const result = await run('({dim,lines,stamps})');

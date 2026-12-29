@@ -52,7 +52,7 @@ async function search(text) {
       return say(node('h2','같은 이름이 여럿 있습니다.'),list);
     }
     const fragment = document.querySelector('#none').content.cloneNode(true);
-    if (isStale(form.dataset.week)) fragment.querySelector('.soon').textContent = `새 측정을 아직 받지 못했습니다. ${shortDay(form.dataset.week)}에 측정한 명단입니다.`;
+    if (isStale(form.dataset.week)) fragment.querySelector('.soon').textContent = `새 측정이 아직 오지 않아 ${shortDay(form.dataset.week)}의 명단을 그대로 걸어 두었다.`;
     say(fragment);
     const field = new URLSearchParams(location.search).get('c'), choice = answer.querySelector('.choices');
     if (field && choice && [...choice.options].some(o=>o.value===field)) {

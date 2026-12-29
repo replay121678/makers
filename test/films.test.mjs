@@ -169,8 +169,8 @@ test('우리말 수와 조사', () => {
 });
 
 test('출처를 모두 단 AI에게는 0편이라고 쓰지 않고, 천이 넘는 수에는 쉼표를 넣는다', () => {
-  assert.equal(silence({ ai: 'Naver AI Briefing', answers: 1114, silent: 0 }), 'Naver AI Briefing은 대답 1,114편에 모두 출처를 달았습니다.');
-  assert.equal(silence({ ai: 'Claude Haiku 5.5', answers: 1115, silent: 130 }), 'Claude Haiku 5.5는 대답 1,115편 가운데 130편에 출처를 달지 않았습니다.');
+  assert.equal(silence({ ai: 'Naver AI Briefing', answers: 1114, silent: 0 }), 'Naver AI Briefing은 대답 1,114편에 모두 출처를 달았다.');
+  assert.equal(silence({ ai: 'Claude Haiku 5.5', answers: 1115, silent: 130 }), 'Claude Haiku 5.5는 대답 1,115편 가운데 130편에 출처를 달지 않았다.');
 });
 
 test('마지막 대사는 개인 글쓴이를 셋 이상 인용한 대답에서 먼저 고르고, 거기에 쓸 문장이 없을 때만 다른 대답으로 갑니다', () => {
@@ -192,9 +192,9 @@ test('질문 화면은 다른 AI의 문장을 지문 위에 얹지 않습니다'
   };
   const apart = show({ a: good, b: '네.' }), same = show({ a: '네.', b: good });
   assert.ok(!apart.includes(good));
-  assert.match(apart, /아래는 Gemini의 대답이 인용한 글쓴이의 지문입니다/);
+  assert.match(apart, /Gemini는 답을 하면서 아래 사람들의 글을 출처로 달았다/);
   assert.ok(same.includes(good));
-  assert.match(same, /Gemini의 대답에서 한 문장을 옮겼습니다\. 아래는 이 대답이 인용한/);
+  assert.match(same, /Gemini가 한 말이다\. 그 말의 출처로 아래 사람들의 글을 달았다/);
 });
 
 test('웹 기호와 풀린 한글, 문서 파일 이름이 화면에 그대로 나오지 않습니다', () => {

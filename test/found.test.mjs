@@ -102,12 +102,12 @@ test('출처가 없는 답은 질문과 AI마다 따로 세고, 빈자리는 지
   assert.equal(empty.at(-1).solo, 0);
   assert.deepEqual(empties(seasons[0].all, { max: 2 }), empty.slice(0, 2));
   assert.deepEqual(found.map(x => x.headline), [
-    'AI가 앞자리에 꼽은 세 곳은 같은 답에 자기 누리집도 인용됐습니다',
-    '서로 다른 분야 네 가지에서 같은 누리집을 인용했습니다',
-    '질문 여덟 개 가운데 두 개에는 아무 글도 대지 않은 답이 섞여 있습니다',
-    '2012년에 쓴 글을 이번 주에도 인용했습니다',
+    'AI가 앞자리에 꼽은 세 곳은 같은 답에 자기 누리집도 인용됐다',
+    '서로 다른 분야 네 가지에서 같은 누리집을 인용했다',
+    '질문 여덟 개 가운데 두 개에는 아무 글도 대지 않은 답이 섞여 있었다',
+    '2012년에 쓴 글을 이번 주에도 인용했다',
   ]);
-  assert.match(found[0].how, /이름과 누리집 주소의 영문이 같은 것만 세었으므로 실제로는 더 많을 수 있습니다/);
+  assert.match(found[0].how, /이름과 주소의 영문이 똑같은 것만 셌기 때문에 실제로는 더 많을 수 있다/);
   assert.deepEqual(discoveries({ results: [], films: [] }), []);
 });
 
@@ -123,8 +123,8 @@ test('찾은 것과 빈자리에서 첫 화면에 고르지 않은 대답도 읽
   assert.match(found,/<h1>불린 이름<\/h1>/);
   assert.match(found,/질문 8개에 돌아온 대답 12편/);
   assert.equal((found.match(/class="proof"/g)||[]).length,4);
-  assert.match(found,/해솔과 달솔이 arumi.io의 글을 인용하고 아루미를 꼽았습니다/);
-  assert.match(found, /달솔은 Bireum Lab을 꼽았습니다. 별솔은 아루미를 꼽았습니다/);
+  assert.match(found,/해솔과 달솔이 arumi.io의 글을 인용하고 아루미를 꼽았다/);
+  assert.match(found, /달솔은 Bireum Lab을 꼽았다. 별솔은 아루미를 꼽았다/);
   assert.match(found, /href="https:\/\/ko\.arumi\.io\/product\/1" target="_blank"/);
   for (const [, group] of found.matchAll(/<ul class="proof">([^]*?)<\/ul>/g)) {
     const rows = group.match(/<li>[^]*?<\/li>/g);
@@ -136,7 +136,7 @@ test('찾은 것과 빈자리에서 첫 화면에 고르지 않은 대답도 읽
     }
   }
   assert.match(empty, /<h1>지문조차 없는 대답<\/h1>/);
-  assert.match(empty, /질문 6개에 돌아온 대답에는 개인 글이 한 편도/);
+  assert.match(empty, /AI는 이 질문 6개에도 답을 내놓았다/);
   assert.equal((empty.match(/data-category=/g) || []).length, 4);
   assert.equal((empty.match(/class="copy" hidden>질문 복사/g) || []).length, 6);
   assert.ok(!empty.includes('ask-7'));
@@ -152,9 +152,9 @@ test('찾은 것과 빈자리에서 첫 화면에 고르지 않은 대답도 읽
 test('사람 화면의 첫 절과 이름이 없는 찾기 결과에서 질문 셋까지 이어집니다', async t => {
   const { files } = await pages(t, sample());
   const page = files.get('/p/tistory/dawn-test/index.html'), writer = page.match(/<section class="part writer">([^]*?)<\/section>/)[1];
-  assert.match(page, /<h2>이 글을 쓰셨나요\?<\/h2>/);
-  assert.equal(page.indexOf('<h2>'), page.indexOf('<h2>이 글을 쓰셨나요'));
-  assert.match(writer,/인용된 서로 다른 글은 1편입니다/);
+  assert.match(page, /<h2>이 글을 쓴 사람에게<\/h2>/);
+  assert.equal(page.indexOf('<h2>'), page.indexOf('<h2>이 글을 쓴 사람에게'));
+  assert.match(writer,/AI가 인용한 당신의 글은 1편이다/);
   assert.match(writer,/href="https:\/\/dawn-test\.tistory\.com\/1"/);
   assert.match(page,/href="\/show\/empty\/\?c=life"/);
   assert.match(writer,/href="\/show\/next.ics"/);
@@ -182,8 +182,8 @@ test('질문이 여덟을 넘어도 근거는 여덟 줄까지입니다. 아무�
   const part = files.get('/found/index.html').match(/id="wanderers">([^]*?)<\/section>/)[1];
   assert.equal((part.match(/<li>/g) || []).length, 8);
   assert.match(files.get('/empty/index.html'), /href="\/show\/q\/ask-10\/"/);
-  assert.match(files.get('/q/ask-10/index.html'), /이 대답에 이름을 올릴 글이 없습니다/);
-  assert.match(files.get('/q/ask-10/index.html'), /누구의 글을 읽었는지 밝히지 않았습니다/);
+  assert.match(files.get('/q/ask-10/index.html'), /이 대답에는 이름을 올릴 글이 없었다/);
+  assert.match(files.get('/q/ask-10/index.html'), /누구의 글을 읽었는지 밝히지 않았다/);
 });
 
 test('사실이 없으면 한 줄과 빼기 단추가 없고 빈 목록에도 설명이 있습니다', async t => {
@@ -194,8 +194,8 @@ test('사실이 없으면 한 줄과 빼기 단추가 없고 빈 목록에도 �
   const { files, show } = await pages(t, data);
   assert.deepEqual(show.found, []);
   assert.doesNotMatch(files.get('/index.html'), /class="discovery"|class="self"|제 이름을 받친/);
-  assert.match(files.get('/found/index.html'), /근거를 모아 보여 드릴 만한 사실이 아직 없습니다/);
-  assert.match(files.get('/empty/index.html'), /한 편도 인용하지 않은 질문이 없습니다/);
+  assert.match(files.get('/found/index.html'), /더 적어 둘 만한 일을 찾지 못했다/);
+  assert.match(files.get('/empty/index.html'), /모든 질문에 지문이 하나씩은 찍혔다/);
   assert.doesNotMatch(files.get('/p/tistory/dawn-test/index.html'), /같은 분야에서 아직 비어 있는 질문/);
 });
 
@@ -217,7 +217,7 @@ test('다음 측정 뒤 이틀까지 기다리고 모든 화면의 바닥에 일
   const { files } = await pages(t, sample());
   for (const [path, h] of files) if (path.endsWith('.html')) {
     const footer = h.match(/<footer class="bottom">([^]*?)<\/footer>/)[1];
-    assert.match(footer, /새 측정을 아직 받지 못했습니다. 12월 20일에 측정한 명단입니다/);
+    assert.match(footer, /새 측정이 아직 오지 않아 12월 20일의 명단을 그대로 걸어 두었다/);
     assert.deepEqual([...footer.slice(footer.indexOf('<nav')).matchAll(/<a [^>]+>(.*?)<\/a>/g)].map(m => m[1]), ['표지','불린 이름','질문 밭','지문조차 없는 대답','이번 주의 지문','안내','내 지문 찾기'], path);
   }
 });

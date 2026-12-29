@@ -21,7 +21,7 @@ export const mark = (p, width = 140, ink = '#bb2915') => p.count != null
   ? `<img class="stamp" alt="" width="${width}" height="${Math.round(width*520/420)}" ${impression(p)}>`
   : `<canvas width="${width*3}" height="${Math.round(width*3*520/420)}" data-print="${seedOf(p.person || p.key)}" data-ink="${ink}" aria-hidden="true"></canvas>`;
 export const copy = '<button type="button" class="copy" hidden>질문 복사</button>';
-export const bio = '지문은 이름으로 그린 그림입니다. 실제 생체 정보는 쓰지 않습니다.';
+export const bio = '지문은 이름으로 그린 그림이다. 진짜 지문은 받은 적도, 쓴 적도 없다.';
 export const categoryName = (site, c) => esc(Object.hasOwn(site.categories, c) ? site.categories[c] : c || '그 밖의 질문');
 export function related(site, empty, fields = []) {
   const groups = new Map();
@@ -34,9 +34,9 @@ export function related(site, empty, fields = []) {
   }
   const ordered = [...groups].sort((a,b) => b[1].length - a[1].length);
   const current = ordered[0]?.[0];
-  if (!ordered.length) return '<p>이 분야에는 이번 주에 지문이 없는 질문이 없습니다.</p><a href="/empty/">다른 분야 보기</a>';
-  return `<h3>아직 지문이 없는 질문입니다.</h3>
-${ordered.length > 1 ? `<label>분야 선택 <select class="choices">${ordered.map(([k]) => `<option value="${esc(k)}">${categoryName(site,k)}</option>`).join('')}</select></label>` : `<p>${categoryName(site,current)} 분야에서 골랐습니다.</p>`}
+  if (!ordered.length) return '<p>이 분야의 질문에는 이번 주에 모두 지문이 찍혔다.</p><a href="/empty/">다른 분야 보기</a>';
+  return `<h3>아직 아무도 지문을 남기지 못한 질문</h3>
+${ordered.length > 1 ? `<label>분야 선택 <select class="choices">${ordered.map(([k]) => `<option value="${esc(k)}">${categoryName(site,k)}</option>`).join('')}</select></label>` : `<p>${categoryName(site,current)} 분야에서 골랐다.</p>`}
 ${ordered.map(([key, films]) => `<div data-field="${esc(key)}"${key === current ? '' : ' hidden'}><ul class="suggestions">${films.map(f => `<li><a href="${filmPath(f,site)}">${esc(f.question)}</a>${copy}</li>`).join('')}</ul>
 <a href="/empty/?c=${encodeURIComponent(key)}">이 분야의 질문 모두 보기</a></div>`).join('')}`;
 }
@@ -47,5 +47,5 @@ export function searchForm(site) {
 export function results(site, empty) {
   return `<div class="answer" role="status" tabindex="-1"></div>
 <noscript><p>자바스크립트가 꺼져 있습니다. 첫 화면의 주소 뒤에 p/naver/아이디/ 또는 p/tistory/아이디/ 또는 p/youtube/@채널아이디/ 를 붙이면 그 사람의 화면이 열립니다.</p></noscript>
-<template id="none"><h2>${shortDay(site.week)} 명단에는 없습니다.</h2><p class="soon">다음 측정은 ${shortDay(nextOpen(site.week))}입니다.</p>${calendar(site.week)}${related(site, empty)}</template>`;
+<template id="none"><h2>${shortDay(site.week)} 명단에는 없었다.</h2><p class="soon">다음 측정은 ${shortDay(nextOpen(site.week))}이다. 그때 다시 찾아볼 수 있다.</p>${calendar(site.week)}${related(site, empty)}</template>`;
 }
