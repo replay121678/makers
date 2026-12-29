@@ -190,3 +190,19 @@ test('띄어쓰기 없는 긴 제목은 한 글자만 남지 않게 나눕니다
     assert.ok(Math.max(...sizes) <= 12 && Math.min(...sizes) >= 4, n + '글자: ' + sizes);
   }
 });
+
+test('사람 화면의 큰 이름 밑에는 낱말을 새기지 않고, 저장할 지문에는 빈자리가 없습니다', async () => {
+  const { setWords, underName, portrait: draw } = await import('../site/print.js');
+  for (const name of ['campable', '김', '뚝딱뚝딱 이것저것 만드는 사람', 'a']) {
+    const covered = underName(name), words = ['캠핑', '화로대', '완벽', '비교'], lines = ridges(7919);
+    const bare = setWords(lines, words, covered).flat(), full = setWords(lines, words).flat();
+    assert.ok(bare.every(w => w.spots.every(p => !covered(p.x, p.y))));
+    assert.ok(full.some(w => w.spots.some(p => covered(p.x, p.y))));
+    assert.ok(bare.length > full.length * .5, name + ': ' + bare.length + '/' + full.length);
+    // 그려지는 길(왼쪽 위가 0)에서 잰 이름의 한가운데와 그림 아래쪽입니다.
+    const [, x, y] = lines[0].d.match(/^M(\S+) ([\d.]+)Q/).map(Number), dx = x - lines[0].line[0].x, dy = y - lines[0].line[0].y;
+    assert.ok(covered(175 - dx, 177 - dy) && !covered(210 - dx, 400 - dy));
+    const p = { key: 'naver/x', count: 3, name, title: '캠핑 화로대' };
+    assert.notEqual(draw(p), draw({ ...p, big: true }));
+  }
+});

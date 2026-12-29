@@ -1,12 +1,13 @@
 import { esc, impression, num, source } from './parts.mjs';
 import { questionPage } from './films.mjs';
+import { nameSize } from '../site/print.js';
 
 export function personArt(person) {
   const p = person, {film, person: credit} = p.weeks[0].films[0];
-  const size = Math.min(47, 423 / [...p.name].length);
+  const size = nameSize(p.name);
   return `<section class="alone">
 <div class="impression">
-<img id="portrait" width="1260" height="1560" ${impression(p)} alt="${esc(p.name)}의 지문">
+<img id="portrait" width="1260" height="1560" ${impression(p)} data-big alt="${esc(p.name)}의 지문">
 <svg aria-hidden="true" viewBox="0 0 520 560">
 <defs><path id="arc" d="M38 316 Q224 74 488 231"/></defs>
 <text class="halo" font-size="${size}" text-anchor="middle"><textPath startOffset="50%" href="#arc">${esc(p.name)}</textPath></text><text font-size="${size}" text-anchor="middle"><textPath startOffset="50%" href="#arc">${esc(p.name)}</textPath></text>

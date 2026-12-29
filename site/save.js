@@ -1,6 +1,9 @@
 import { longDay } from './ko.js';
+import { portrait } from './print.js';
 const save = document.querySelector('#save'), status = document.querySelector('#saved');
-const portrait = document.querySelector('#portrait');
+// 저장하는 그림에는 큰 이름을 얹지 않으므로 이름 자리를 비우지 않은 지문을 새로 그립니다.
+const whole = new Image();
+whole.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portrait(JSON.parse(document.querySelector('#portrait').dataset.portrait)));
 const data = JSON.parse(document.querySelector('#card').textContent);
 let interrupted = false;
 function picture() {
@@ -14,7 +17,7 @@ function picture() {
   g.textAlign = 'center';
   g.font = '800 42px "Gothic A1",sans-serif';
   g.fillText('만든 사람들',540,128);
-  g.drawImage(portrait,78,196,924,1144);
+  g.drawImage(whole,78,196,924,1144);
   g.font = '900 108px "Noto Serif KR",serif';
   g.fillText(data.name,540,1460,960);
   g.font = '600 44px "Gothic A1",sans-serif';
@@ -30,7 +33,7 @@ save.onclick = async ()=>{
   save.disabled = true;
   status.textContent = '그림을 만들고 있습니다.';
   try {
-    await Promise.all([portrait.decode(),document.fonts.ready]);
+    await Promise.all([whole.decode(),document.fonts.ready]);
     const blob = await picture(), name = '만든사람들-'+data.week+'.png';
     if (interrupted) {
       status.textContent = '다른 화면을 보는 동안 멈췄습니다. 이 화면을 켜 둔 채로 다시 눌러 주십시오.';
