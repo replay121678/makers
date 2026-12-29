@@ -31,7 +31,7 @@ test('로컬 WebKit으로 화면, 찾기, 고장, 저장, 스크립트 끄기를
   t.after(()=>rm(data,{recursive:true,force:true}));
   const source = await sample();
   const {site} = await build({source,data,out,og:'svg',url:'http://localhost:4173',contact:'',max:Infinity,log(){}});
-  const drawing = key=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(portrait(site.people.get(key)));
+  const drawing = (key,big)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(portrait({...site.people.get(key),big}));
   const server = await serve(out), base = 'http://127.0.0.1:'+server.address().port;
   t.after(()=>server.close());
   const b = await pipeWebKit(1), run=b.evaluate;
@@ -86,7 +86,7 @@ test('로컬 WebKit으로 화면, 찾기, 고장, 저장, 스크립트 끄기를
       })`);
       for(const [key,url,size,filled] of rows) {
         assert.ok(size && filled,key);
-        assert.ok(url===drawing(key),key);
+        assert.ok(url===drawing(key,path===routes.person),key);
       }
       if (path===routes.person) {
         const colors=await run(`(()=>{
