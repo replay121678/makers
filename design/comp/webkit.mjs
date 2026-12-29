@@ -2,13 +2,21 @@
 // driver isn't installed. No server, profile or dependency installation.
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
+import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {setTimeout as delay} from 'node:timers/promises'
 
+// 환경 변수가 없으면 Playwright가 늘 설치하는 자리를 봅니다. 예약 작업에는 환경 변수가 없습니다.
+export function findWebKit(env = process.env) {
+  if (env.PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH) return env.PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH
+  const root = env.PLAYWRIGHT_BROWSERS_PATH || env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'ms-playwright')
+  const file = root && join(root, 'webkit-2248', 'Playwright.exe')
+  return file && existsSync(file) ? file : ''
+}
 export async function pipeWebKit(scale) {
-  const executable = process.env.PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH ||
-    join(process.env.PLAYWRIGHT_BROWSERS_PATH, 'webkit-2248', 'Playwright.exe')
+  const executable = findWebKit()
+  if (!executable) throw Error('WebKit을 찾지 못했습니다. PLAYWRIGHT_BROWSERS_PATH를 적어 주십시오')
   const child = spawn(executable, ['--inspector-pipe', '--headless', '--no-startup-window'], {
     windowsHide:true, stdio:['ignore','ignore','inherit','pipe','pipe'],
     env:{...process.env, CURL_COOKIE_JAR_PATH:join(tmpdir(), 'press-' + process.pid + '.db')}

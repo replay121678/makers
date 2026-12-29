@@ -32,7 +32,7 @@ if (!process.argv.includes('--force') && (!version || version === (await readJso
   process.exit(0);
 }
 
-console.log(run(process.execPath, ['--test','test/*.test.mjs']).split('\n').filter(l => /^# (tests|fail)|^ℹ (tests|fail)/.test(l)).join(' '));
+console.log(run(process.execPath, ['--test','--test-timeout=300000','test/*.test.mjs']).split('\n').filter(l => /^# (tests|fail)|^ℹ (tests|fail)/.test(l)).join(' '));
 const manifest = join(root, 'data', 'dist.json');
 await rm(manifest, {force:true});
 console.log(run(process.execPath, ['src/build.mjs', '--real']));

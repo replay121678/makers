@@ -20,6 +20,7 @@ import { artwork, layout } from './og.mjs';
 import { measure } from './counts.mjs';
 import { coverNotes } from './notes.mjs';
 import { Output } from './output.mjs';
+import { findWebKit } from '../design/comp/webkit.mjs';
 import { routes } from './paths.mjs';
 import { categoryPath, safeJSON } from './parts.mjs';
 import { checkPlanned, eachFile, fileList, measureSite } from './size.mjs';
@@ -118,7 +119,7 @@ export async function build({ source, out = join(ROOT, 'dist'), data = join(ROOT
   const hidden = await readJson(join(data, 'hidden.json'), []), show = plan(source, { hidden, max, kept: await readKept(data) }), { week, films, people, prizes, seasons } = show;
   if (!show.test && !contact) throw new Error('진짜 자료로 만들 때는 이름을 빼 달라는 말을 받을 곳(메일이나 주소)을 CONTACT에 적어 주십시오');
   if (localFonts && !show.test) throw new Error('진짜 자료에는 연습용 통글꼴을 쓸 수 없습니다');
-  const haveWebKit = process.env.PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH || process.env.PLAYWRIGHT_BROWSERS_PATH;
+  const haveWebKit = findWebKit();
   const haveResvg = existsSync(join(ROOT,'node_modules/@resvg/resvg-wasm/index_bg.wasm'));
   if (show.test && og === true && !haveResvg && !haveWebKit) og = 'svg';
   const files = new Output(), pages = [];
