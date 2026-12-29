@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { filmPage } from '../src/html.mjs';
 import { hiddenSet, lastLine, peopleOf, sentences, toFilm, topName } from '../src/films.mjs';
 import { frequent } from '../src/awards.mjs';
 import { silence } from '../src/lists.mjs';
@@ -179,4 +180,26 @@ test('마지막 대사는 개인 글쓴이를 셋 이상 인용한 대답에서 
   assert.equal(from({ a: good, b: other, d: good }).ai, 'Gemini');
   assert.equal(from({ a: good, b: '네.', d: other }).ai, 'Claude');
   assert.equal(from({ a: good, b: '네.', d: '네.' }).ai, 'ChatGPT');
+});
+
+test('질문 화면은 다른 AI의 문장을 지문 위에 얹지 않습니다', () => {
+  const entities = [{ name: '몬스테라 화분', rank: 1 }], good = '거실에는 몬스테라 화분이 가장 무난합니다.';
+  const cites = { a: [], b: [N('kim'), N('lee', 222137800254), N('park', 222137800255)] };
+  const show = text => {
+    const film = toFilm(result('q', cites, { entities, text }));
+    const people = new Map(peopleOf(film).map(p => [p.person, { key: p.person, weeks: [] }]));
+    return filmPage({ week: '2026-12-20', people, categories: {}, preload: [], css: '', base: '', url: 'http://localhost' }, film);
+  };
+  const apart = show({ a: good, b: '네.' }), same = show({ a: '네.', b: good });
+  assert.ok(!apart.includes(good));
+  assert.match(apart, /아래는 Gemini의 대답이 인용한 글쓴이의 지문입니다/);
+  assert.ok(same.includes(good));
+  assert.match(same, /Gemini의 대답에서 한 문장을 옮겼습니다\. 아래는 이 대답이 인용한/);
+});
+
+test('웹 기호와 풀린 한글, 문서 파일 이름이 화면에 그대로 나오지 않습니다', () => {
+  assert.deepEqual(sentences('무속 신앙을 좋아한다면 &lt;파묘&gt;가 좋습니다.'), ['무속 신앙을 좋아한다면 <파묘>가 좋습니다.']);
+  assert.deepEqual(sentences('가을 웹진입니다.'.normalize('NFD')), ['가을 웹진입니다.']);
+  assert.equal(splitTitle('좋은데이 웹진'.normalize('NFD')).title, '좋은데이 웹진');
+  assert.equal(splitTitle('@@내지최종.indd').title, '');
 });

@@ -1,5 +1,5 @@
 // GenRank의 질문 하나에 대한 답 묶음을 크레딧 한 편으로 바꿉니다. 부수 효과가 없습니다.
-import { JOBS, jobOf, readUrl, siteOf, splitTitle } from './people.mjs';
+import { JOBS, jobOf, readUrl, siteOf, splitTitle, unsign } from './people.mjs';
 import { yearInUrl, yearOf } from './dates.mjs';
 import { selfNames } from './found.mjs';
 
@@ -8,7 +8,7 @@ const OK = r => r.status === 'ok' && r.response_text;
 
 // 굵은 글씨 표시와 목록 기호만 떼고 문장으로 나눕니다. 낱말은 건드리지 않습니다.
 export function sentences(text) {
-  return String(text).split(/\n+/).flatMap(line => {
+  return unsign(unsign(String(text))).normalize('NFC').split(/\n+/).flatMap(line => {
     const clean = line.replace(/^\s*(?:[-*•>]|\d+[.)]|#+)\s+/, '').replace(/\*\*|__|`/g, '').trim();
     return clean.match(/[^.!?。]+(?:\.(?=\d)[^.!?。]*)*[.!?。]*["'”’)\]]*/g) || [];
   }).map(s => s.trim()).filter(Boolean);

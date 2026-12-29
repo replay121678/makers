@@ -67,7 +67,6 @@ ${searchForm(site)}</div>
 const by = ais => esc(josa(together(ais),'이','가'));
 const workLink = w => out(w.url, (w.title || '원글 열기') + (w.year ? ` · ${Number(w.year)}년에 쓴 글` : '') + ' ↗');
 const summary = (film, people) => people.length ? `이 질문에 답한 AI가 글쓴이 ${people.length}명의 개인 글을 인용했습니다.` : '이 질문의 대답에는 지문이 없습니다.';
-const titleOf = f => f.line?.text || f.question;
 function creditList(film,site) {
   return peopleOf(film).map(p => `<article class="credit">
 <div>${p.person ? `<a href="${personPath(p.person,site)}">${esc(p.name)} →</a>` : esc(p.name)}<span>${esc(p.where)}</span></div>
@@ -76,21 +75,23 @@ function creditList(film,site) {
 
 export function filmPage(site, film, {next} = {}) {
   const people = writers(film);
-  const line = film.line, cited = people.filter(p=>p.ais.includes(line?.ai));
-  const exampleAI = cited.length ? line.ai : film.voices.find(v=>people.filter(p=>p.ais.includes(v.ai)).length>=3)?.ai;
+  // 옮긴 문장과 지문이 서로 다른 AI의 것이면 문장이 그 글들을 인용한 것처럼 보이므로, 문장 대신 질문을 크게 싣습니다.
+  const cited = people.filter(p=>p.ais.includes(film.line?.ai));
+  const exampleAI = cited.length ? film.line.ai : film.voices.find(v=>people.filter(p=>p.ais.includes(v.ai)).length>=3)?.ai;
   const shown = (exampleAI ? people.filter(p=>p.ais.includes(exampleAI)) : people).slice(0,3);
-  const prompt = line ? esc(film.question) : '이 질문에 어떤 출처를 달았을까요?';
-  const title = line?.text.match(/《([가-힣 ]{2,6})》/)?.[1] || line?.name;
+  const title = film.line?.text.match(/《([가-힣 ]{2,6})》/)?.[1] || film.line?.name;
   const letters = title?.replaceAll(' ','') || '';
   const press = shown.length === 3 && /^(?:[가-힣]{3}|[가-힣]{2}의[가-힣])$/.test(letters);
-  const caption = line ? `${esc(line.ai)}의 대답에서 한 문장을 옮겼습니다.${cited.length ? ' 아래는 이 대답이 인용한 글쓴이의 지문입니다.' : ''}` : '옮길 문장이 없어 질문을 실었습니다.';
+  const line = cited.length || !people.length || press ? film.line : null;
+  const prompt = line ? esc(film.question) : '이 질문에 어떤 출처를 달았을까요?';
+  const caption = line ? `${esc(line.ai)}의 대답에서 한 문장을 옮겼습니다.${cited.length ? ' 아래는 이 대답이 인용한 글쓴이의 지문입니다.' : ''}` : exampleAI ? `아래는 ${esc(exampleAI)}의 대답이 인용한 글쓴이의 지문입니다.` : shown.length ? '아래는 이 질문의 대답들이 인용한 글쓴이의 지문입니다.' : '옮길 문장이 없어 질문을 실었습니다.';
   const body = `<section class="scene"><h1>${prompt}</h1>
-<blockquote>${esc(titleOf(film))}</blockquote>
+<blockquote>${esc(line?.text || film.question)}</blockquote>
 <p>${caption}</p>
 <div class="signatures${press?' letters':''}">${shown.map((p,i) => `<a href="${personPath(p.person,site)}" title="${esc(p.works[0].title)}">
 ${press ? `<span aria-hidden="true" class="letter" ${impression(site.people.get(p.person))} data-letter="${letters.at(i===2?-1:i)}">${letters.at(i===2?-1:i)}</span>${letters.length===4 && i===1 ? `<i aria-hidden="true">${letters[2]}</i>`:''}` : mark(site.people.get(p.person),195)}
 <b>${esc(p.name)}</b></a>`).join('')}</div>
-<p class="explain">${summary(film,people)}${shown.length && !cited.length && line ? ` 위 지문은 같은 질문에 답한 ${esc(exampleAI || '다른 AI')}의 인용에서 골랐습니다.` : ''}</p>
+<p class="explain">${summary(film,people)}${press && !cited.length ? ` 위 지문은 같은 질문에 답한 ${esc(exampleAI || '다른 AI')}의 인용에서 골랐습니다.` : ''}</p>
 <div class="routes"><a href="#names">출처 모두 보기 ↓</a>${next?`<a href="${filmPath(next,site)}" id="next">다음 대답 →</a>`:''}</div>
 <p class="note" role="status"></p>${source(film.week,questionPage(film))}</section>
 <div class="sheet" id="names"><h2>${esc(film.question)}</h2>

@@ -305,11 +305,11 @@ const TAILS = /\s*(?:[|:\-–—·<]\s*)(?:네이버\s*블로그|네이버\s*포
 // 제목에 남은 &quot; 같은 웹 기호를 글자로 풉니다. 두 번 싸인 것도 있어 두 번 풉니다.
 const SIGNS = { quot: '"', apos: "'", amp: '&', lt: '<', gt: '>', nbsp: ' ', middot: '·', hellip: '…', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—' };
 const point = n => n > 0 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : '';
-const unsign = t => t.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]{2,6}));/gi, (all, d, x, name) => d ? point(Number(d)) : x ? point(parseInt(x, 16)) : SIGNS[name.toLowerCase()] ?? all);
+export const unsign = t => t.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]{2,6}));/gi, (all, d, x, name) => d ? point(Number(d)) : x ? point(parseInt(x, 16)) : SIGNS[name.toLowerCase()] ?? all);
 // 크레딧은 글자로만 씁니다. 상표 기호는 남깁니다.
 const PICTURES = /(?![©®™])\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu;
 export function splitTitle(title, site = '') {
-  let text = unsign(unsign(String(title ?? ''))).replace(PICTURES, ' ').replace(/\s+/g, ' ').trim().replace(/^#+ (?=\S)/, ''), name = '';
+  let text = unsign(unsign(String(title ?? ''))).normalize('NFC').replace(/\ufffd+/g, ' ').replace(PICTURES, ' ').replace(/\s+/g, ' ').trim().replace(/^#+ (?=\S)/, ''), name = '';
   text = text.replace(TAILS, '').trim();
   const label = squash(site.split('.')[0] || '');
   const m = /^(.*\S)\s*(?:\||–|—| - | : )\s*([^|–—]{2,30})$/.exec(text);
@@ -319,6 +319,8 @@ export function splitTitle(title, site = '') {
   if (bar >= 6) text = text.slice(0, bar).trim();
   // AI가 제목 대신 주소만 준 글입니다. 주소는 이미 이름 자리에 있으니 제목은 비웁니다.
   if (/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+(?:com|net|org|kr|io|me|ai|tv|jp|uk|us|cn|edu|gov|info|biz|wiki|blog|shop|store|xyz|app|dev)\/?$/.test(text)) text = '';
+  // 문서를 만든 프로그램이 남긴 파일 이름입니다. 읽을 제목이 아닙니다.
+  if (/\.(?:indd|hwpx?|docx?|pptx?|ai|psd)$/i.test(text)) text = '';
   return { title: text, name };
 }
 

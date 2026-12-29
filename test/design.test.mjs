@@ -167,3 +167,17 @@ test('site의 자바스크립트가 압축 전 40KB 이내입니다',async()=>{
   for (const f of await readdir('site')) if(f.endsWith('.js')) bytes+=(await stat('site/'+f)).size;
   assert.ok(bytes<=40000);
 });
+
+test('지문 속 낱말은 잘리지 않고, 다른 결의 글자와 겹치지 않으며, 풀린 자모를 새기지 않습니다', async () => {
+  const { clean, setWords } = await import('../site/print.js');
+  assert.equal(clean('좋은 식물 ㅣ 플랜테리어'), '좋은 식물 플랜테리어');
+  assert.equal(clean('웹진'.normalize('NFD')), '웹진');
+  const words = ['campable', '·', '캠핑', '화로대', '완벽', '비교', '분석'];
+  for (let seed = 1; seed <= 12; seed++) {
+    const rows = setWords(ridges(seed * 7919), words), spots = rows.flatMap((row, i) => row.flatMap(w => w.spots.map(p => [p.x, p.y, i])));
+    assert.ok(spots.length > 300);
+    assert.ok(rows.flat().every(w => words.includes(w.word) && w.spots.length === [...w.word].length));
+    for (let a = 0; a < spots.length; a++) for (let b = a + 1; b < spots.length; b++)
+      if (spots[a][2] !== spots[b][2]) assert.ok((spots[a][0] - spots[b][0]) ** 2 + (spots[a][1] - spots[b][1]) ** 2 >= 49, '겹친 글자');
+  }
+});

@@ -31,7 +31,7 @@ export function ridges(seed, count = 1) {
   if (!cache.has(seed)) {
     const paths = engrave(ridgeField(seed)).flatMap(readable).sort((a, b) => b.length - a.length);
     if (cache.size >= 128) cache.delete(cache.keys().next().value);
-    cache.set(seed, paths.map(line => ({ d: curve(line), length: line.length * 2.1 })));
+    cache.set(seed, paths.map(line => Object.defineProperty({ d: curve(line), length: line.length * 2.1 }, 'line', { value: line })));
   }
   // 긴 결을 먼저 놓고, 글이 늘면 짧은 결을 하나씩 더합니다.
   return selectRidges(cache.get(seed), count);
@@ -39,20 +39,45 @@ export function ridges(seed, count = 1) {
 export function selectRidges(lines, count) {
   return lines.slice(0, Math.ceil(lines.length * .81) + Math.max(0, count - 1));
 }
-export function printBody(seed, count, label, title, ink = '#bb2915', id = 'r') {
-  const words = [...([label, title].filter(Boolean).join(' · ') || '만든 사람들') + '　'];
-  const defs = [], type = [];
-  let at = 0;
-  for (const [i, {d, length}] of ridges(seed, count).entries()) {
-    const path = id + i;
-    defs.push(`<path id="${path}" d="${d}"/>`);
-    let text = '';
-    for (let n = 4; n < length; ) {
-      const c = words[at++ % words.length];
-      text += c;
-      n += /[ -~]/.test(c) ? 4.3 : 7.8;
+// 제목에는 낱말 사이의 막대로 쓴 자모(ㅣ, ㆍ)와 풀린 한글이 섞여 옵니다. 그림에서는 깨진 글자로 보이므로 붙이거나 뺍니다.
+export const clean = text => String(text ?? '').normalize('NFC').replace(/[\u1100-\u11ff\u3131-\u318e\ua960-\ua97f\ud7b0-\ud7ff\ufffd]+/g, ' ').replace(/\s+/g, ' ').trim();
+const wide = c => /[ -~]/.test(c) ? 4.3 : 7.8;
+// 낱말을 자르지 않고, 먼저 새긴 글자와 닿는 자리는 비웁니다. 결이 만나는 곳에서 글자가 겹치면 자모가 풀린 것처럼 보입니다.
+export function setWords(lines, words) {
+  const taken = new Map(), out = [];
+  const cell = v => Math.floor(v / 9), at = (x, y) => cell(x) + 512 * cell(y);
+  const free = (x, y) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
+      for (const p of taken.get(at(x + i * 9, y + j * 9)) || []) if ((p.x - x) ** 2 + (p.y - y) ** 2 < 57) return false;
+    return true;
+  };
+  let next = 0;
+  for (const { line, length } of lines) {
+    const row = [];
+    for (let n = 3; n < length - 4; ) {
+      const letters = [...words[next % words.length]], size = letters.reduce((sum, c) => sum + wide(c), 0);
+      if (n + size > length - 2) break;
+      let along = n;
+      const spots = letters.map(c => { const p = line[Math.min(line.length - 1, Math.round((along + wide(c) / 2) / 2.1))]; along += wide(c); return p; });
+      if (!spots.every(p => free(p.x, p.y))) { n += 4.2; continue; }
+      row.push({ word: letters.join(''), at: n, spots });
+      next++; n += size + 4.6;
     }
-    type.push(`<text dy="2.5" opacity="${[.93,.76,1,.6,.85][i%5]}"><textPath xlink:href="#${path}">${escape(text)}</textPath></text>`);
+    // 같은 줄의 이웃한 글자끼리는 닿아도 되므로 줄을 다 놓은 뒤에 적습니다.
+    for (const { spots } of row) for (const p of spots) { const k = at(p.x, p.y); if (!taken.has(k)) taken.set(k, []); taken.get(k).push(p); }
+    out.push(row);
+  }
+  return out;
+}
+export function printBody(seed, count, label, title, ink = '#bb2915', id = 'r') {
+  const text = [clean(label), clean(title)].filter(Boolean).join(' · ') || '만든 사람들';
+  // 띄어쓰기 없이 긴 제목은 결 하나에 다 들어가지 않으므로 열두 글자까지만 한 낱말로 봅니다.
+  const words = text.split(' ').flatMap(w => [...w].length > 14 && /[^ -~]/.test(w) ? [...w].reduce((all, c, i) => (i % 12 ? all[all.length - 1] += c : all.push(c), all), []) : [w]);
+  const defs = [], type = [], lines = ridges(seed, count);
+  for (const [i, row] of setWords(lines, words).entries()) {
+    const path = id + i;
+    defs.push(`<path id="${path}" d="${lines[i].d}"/>`);
+    if (row.length) type.push(`<text dy="2.5" opacity="${[.93,.76,1,.6,.85][i%5]}">${row.map(({ word, at }) => `<textPath xlink:href="#${path}" startOffset="${at.toFixed(1)}">${escape(word)}</textPath>`).join('')}</text>`);
   }
   return `<g fill="${ink}" font-family="Gothic A1, sans-serif" font-weight="800" font-size="7.5"><defs>${defs.join('')}</defs>${type.join('')}</g>`;
 }
