@@ -1,4 +1,4 @@
-﻿// Talk to the installed Windows Playwright WebKit directly when the npm
+// Talk to the installed Windows Playwright WebKit directly when the npm
 // driver isn't installed. No server, profile or dependency installation.
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -84,14 +84,10 @@ export async function pipeWebKit(scale) {
   }
   await send('Playwright.enable')
   const {browserContextId}=await send('Playwright.createContext')
-  let width, height
   return {
-    page,
-    proxy:(name,args)=>send(name,args,pageProxyId),
-    context:(name,args)=>send(name,{browserContextId,...args}),
     async open(url,options={}) {
-      width=options.width || 1280
-      height=options.height || 800
+      const width=options.width || 1280
+      const height=options.height || 800
       if (pageProxyId) await send('Target.close',{targetId,runBeforeUnload:false},pageProxyId)
       ;({pageProxyId}=await send('Playwright.createPage',{browserContextId}))
       // createPage 응답과 targetCreated 통지는 어느 쪽이든 먼저 올 수 있습니다.
@@ -109,17 +105,47 @@ export async function pipeWebKit(scale) {
       await send('Playwright.navigate',{url,pageProxyId,frameId:frameTree.frame.id})
       for (let i=0;i<500;i++) {
         await delay(60)
-        const status=await evaluate(options.ready||'window.pressReady')
+        const status=await evaluate(options.ready||"document.readyState==='complete'")
         if (status===true) return
         if (status) throw Error(status)
       }
       throw Error('Page did not finish: '+await evaluate('location.href+" "+document.body?.innerText?.slice(0,128)'))
     },
     evaluate,
-    async png(size={}) {
-      const {dataURL}=await page('Page.snapshotRect',{x:0,y:0,width,height,...size,coordinateSystem:'Viewport'})
-      return Buffer.from(dataURL.split(',')[1], 'base64')
+    async png(width,height) {
+      const {dataURL}=await page('Page.snapshotRect',{x:0,y:0,width,height,coordinateSystem:'Viewport'})
+      return Buffer.from(dataURL.split(',')[1],'base64')
     },
     async close() { await send('Playwright.close') }
+  }
+}
+
+// 꾸러미를 설치할 수 없는 오프라인 시험판도 같은 SVG와 저장소 글꼴을 씁니다.
+export async function previewCards(font) {
+  const browser=await pipeWebKit(1)
+  try {
+    await browser.open('about:blank',{width:1200,height:630})
+    await browser.evaluate(`(()=>{
+      document.body.style.margin='0'
+      const face=new FontFace('Gothic A1 ExtraBold','url(data:font/ttf;base64,${font.toString('base64')})',{weight:'800'})
+      document.fonts.add(face)
+      face.load().then(()=>window.loaded=true,()=>window.loaded=false)
+    })()`)
+    for(let i=0;i<100;i++){
+      const loaded=await browser.evaluate('window.loaded')
+      if(loaded) return {
+        close:browser.close,
+        async draw(svg) {
+          await browser.evaluate('document.body.innerHTML='+JSON.stringify(svg)+';document.body.offsetWidth')
+          return browser.png(1200,630)
+        }
+      }
+      if(loaded===false) break
+      await delay(50)
+    }
+    throw Error('Gothic A1 800 글꼴을 열지 못했습니다.')
+  } catch(e) {
+    await browser.close()
+    throw e
   }
 }

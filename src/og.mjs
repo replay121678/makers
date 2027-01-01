@@ -1,144 +1,122 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { deflateSync, inflateSync } from 'node:zlib';
-import { longDay } from './ko.mjs';
-import { jobOf } from './people.mjs';
-import { seedOf, ridges, selectRidges } from '../site/print.js';
-import { drawStrokes, strokeSVG } from './strokes.mjs';
-import { drawText, lettering, resvg, textSVG } from './lettering.mjs';
-import { eachFile } from './size.mjs';
-import { indexedPNG } from './png.mjs';
+import zlib from 'node:zlib';
+import { esc } from './html.mjs';
+import { cardFont } from './fonts.mjs';
 
-const paper = '#f5f1e5', red = '#a22215', black = '#1b1916', cream = '#fff4da';
-function palette(background, ink, stroke) {
-  const rgb = hex => Buffer.from(hex.slice(1),'hex');
-  const colors = [rgb(background)];
-  for (const [color,n] of [[ink,10],[stroke,5]]) {
-    for (let i=1; i<=n; i++) colors.push(rgb(color).map((v,j)=>Math.round(colors[0][j]+(v-colors[0][j])*i/n)));
-  }
-  return Buffer.concat(colors);
-}
-const light = palette(paper,black,red), dark = palette(red,paper,cream);
+const wasm = new URL('../node_modules/@resvg/resvg-wasm/index_bg.wasm', import.meta.url);
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
-const text = (value, y, size) => {
-  const w = [...value].reduce((n,c)=>n+(/[A-Za-z0-9]/.test(c)?.77:1),0);
-  return {value,x:55,y,size:Math.min(size,625/w)};
-};
-export function layout({title, week, featured}, site, p, f) {
-  // 공동 그림에는 우연히 먼저 나온 한 곳의 이름·편수·과거 측정일을 넣지 않습니다.
-  const role = p && !jobOf(p.job).solo && p.job;
-  const writer = site.people.get(featured) || p;
-  const subject = role || f?.line?.text || f?.question || p?.name || (title.startsWith('만든 사람들 |') ? title.split(' | ')[1] : title.split(' | ')[0]);
-  const lines = [];
-  let rest = [...subject];
-  while (rest.length>16 && lines.length<4) {
-    const size = Math.ceil(rest.length / Math.ceil(rest.length/16));
-    let end = rest.slice(0,Math.min(17,size+3)).lastIndexOf(' ');
-    if (end < size*.6) end = size;
-    if (rest[end]===' ') end++;
-    lines.push(rest.splice(0,end).join(''));
-  }
-  lines.push(rest.join(''));
-  const font = lines.length>1 ? Math.min(57,...lines.map(l=>625/[...l].length)) : 78;
-  return {
-    dark:!!p, seed:seedOf(role ? 'role/'+role : writer?.key || title), count:role ? 1 : writer?.count || 1,
-    lines:[
-      text('만든 사람들',75,35),
-      ...lines.map((line,i)=>text(line,330+(i-(lines.length-1)/2)*69,font)),
-      text(role ? 'AI가 인용한 출처' : p ? '인용된 글 '+p.count+'편' : f?.line?.ai || '',495,27),
-      text(longDay(role ? site.week : week)+' 측정, 출처: GenRank.com'+(site.test?'   시험 자료':''),577,23)
-    ].filter(l=>l.value)
+// 왼쪽 두 귀퉁이를 잘라 낸 노란 표와 화면 제목의 초록색을 그대로 씁니다.
+function ticket({item, suffix, town, action, total}) {
+  const line = (y, key, rest) => {
+    const units = [...(key+rest)].reduce((n,c)=>n+(c===' ' ? 0.245 : 1.01),0);
+    const size = Math.min(109, Math.floor(1070/units));
+    return `<text x="600" y="${y}" font-size="${size}" letter-spacing="-4"><tspan fill="#0b7a4b">${esc(key)}</tspan>${esc(rest)}</text>`;
   };
-}
-
-export function cardSVG(card, paths) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="${card.dark?red:paper}"/>
-${card.lines.map(l=>textSVG(l,card.dark?paper:black)).join('')}
-${strokeSVG(paths,card.dark?cream:red)}</svg>`;
+<rect width="1200" height="630" fill="#274635"/>
+<path fill="#ffd84a" d="M100 30H1170V600H100L30 530V100Z"/>
+<g fill="#15231c" font-family="Gothic A1 ExtraBold, Gothic A1" font-weight="800" text-anchor="middle">
+${line(190,item,suffix)}
+${line(326,town,action)}
+<path d="M84 393H1116" stroke="#15231c" stroke-opacity=".45" stroke-width="4" stroke-dasharray="16 14"/>
+<text x="600" y="540" fill="#0b7a4b" font-size="116" letter-spacing="-4">${esc(total)}</text>
+</g></svg>`;
 }
 
-const hash = value => createHash('sha256').update(value).digest('hex').slice(0,24);
-async function version(...files) {
-  const values = await Promise.all(files.map(f=>readFile(new URL(f,import.meta.url))));
-  return hash(values.map(hash).join(''));
-}
-
-async function store(path, bytes) {
-  await writeFile(path+'.part',bytes);
-  await rename(path+'.part',path);
-}
-
-export async function artwork({dir, fonts, webkit, png, put}) {
-  const stats = {rendered:0, reused:0, seeds:0};
-  const curves = await version('../site/ridges.js','../site/print.js');
-  const fontKey = fonts ? (await Promise.all(fonts.map(async f=>hash(await readFile(f))))).join('') : '';
-  const engine = (webkit ? 'webkit' : 'resvg')+fontKey;
-  const cache = new Set(await readdir(dir).catch(e=>{ if (e.code!=='ENOENT') throw e; return []; }));
-  if (png || fonts) await mkdir(dir,{recursive:true});
-
-  async function cards(jobs) {
-    const style = hash(engine+curves+await version('./og.mjs','./strokes.mjs','./lettering.mjs','./png.mjs'));
-    const pending = [], cached = [];
-    // 먼저 원고를 대조합니다. 맞으면 결을 계산하거나 글꼴을 열 필요가 없습니다.
-    for (const [path,card] of jobs) {
-      const name = hash(style+JSON.stringify(card))+'.png';
-      if (png && cache.has(name)) {
-        cached.push([path,join(dir,name)]);
-      } else pending.push({...card,name,path});
-    }
-    await eachFile(cached,async ([path,file])=>{
-      put(path,await readFile(file),file);
-      stats.reused++;
-    });
-    if (!pending.length) return;
-    pending.sort((a,b)=>a.seed-b.seed);
-    // 압축과 저장을 기다리는 동안 다음 장을 그리되 한꺼번에 여덟 장까지만 둡니다.
-    const batch = [], saving = new Set();
-    let failure, previous, paths;
-    function queue(file, bytes, path) {
-      const save = !saving.has(file);
-      saving.add(file);
-      batch.push(Promise.resolve(bytes).then(async b=>{
-        if (save) await store(file,b);
-        if (path) put(path,b,file);
-      }).catch(e=>{ failure ??= e; }));
-    }
-    async function flush() {
-      await Promise.all(batch);
-      batch.length = 0;
-      saving.clear();
-      if (failure) throw failure;
-    }
-    async function draw(card) {
-      if (previous !== card.seed) {
-        const file = curves+'-'+card.seed+'.deflate';
-        if (png && cache.has(file)) paths = JSON.parse(inflateSync(await readFile(join(dir,file))));
-        else {
-          paths = ridges(card.seed,Infinity);
-          stats.seeds++;
-          if (png) queue(join(dir,file),deflateSync(JSON.stringify(paths)));
-        }
-        previous = card.seed;
-      }
-      const selected = selectRidges(paths,card.count);
-      if (png) {
-        const pixels = Buffer.alloc(1200*630);
-        drawText(pixels,card.lines);
-        drawStrokes(pixels,selected);
-        const file = join(dir,card.name);
-        const bytes = indexedPNG(1200,630,card.dark?dark:light,pixels);
-        queue(file,bytes,card.path);
-        if (batch.length>=8) await flush();
-      } else put(card.path,Buffer.from(cardSVG(card,selected)));
-      stats.rendered++;
-    }
-    if (png) {
-      try { await lettering(pending,fonts,webkit,draw); }
-      finally { await flush(); }
-    }
-    else for (const card of pending) await draw(card);
+let ready;
+async function renderer(font, preview, log) {
+  if (preview) {
+    log('시험판에 resvg가 설치되지 않아 로컬 WebKit으로 PNG를 만듭니다.');
+    const { previewCards } = await import('../design/comp/webkit.mjs');
+    return previewCards(font);
   }
-  return {cards,stats};
+  const {initWasm, Resvg} = await import('@resvg/resvg-wasm');
+  ready ??= readFile(wasm).then(bytes=>initWasm(bytes));
+  await ready;
+  return { draw(svg) {
+    const scene = new Resvg(svg, {font:{fontBuffers:[font], defaultFontFamily:'Gothic A1 ExtraBold'}});
+    let image;
+    try {
+      image = scene.render();
+      // 글꼴을 열지 못해도 resvg는 배경만 있는 PNG를 만들 수 있습니다.
+      const rgba = image.pixels;
+      for (const [top,bottom] of [[45,210],[215,370],[415,580]]) {
+        let ink = 0;
+        // 노란 표 안만 셉니다. 표 밖의 벽은 글자만큼 어둡습니다.
+        for (let y=top;y<bottom;y++) for (let x=Math.max(34,134-y,y-496);x<1166;x++) if (rgba[(y*1200+x)*4]<90) ink++;
+        if (ink<5000) throw Error('공유 그림에 Gothic A1 800 글자가 빠져 빌드를 중단합니다.');
+      }
+      return Buffer.from(image.asPng());
+    } finally { image?.free(); scene.free(); }
+  }};
+}
+
+// Node 20에는 zlib.crc32가 없습니다.
+const crc32 = zlib.crc32 ?? (bytes => {
+  let crc = ~0;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit=0;bit<8;bit++) crc = crc&1 ? 0xedb88320^(crc>>>1) : crc>>>1;
+  }
+  return ~crc>>>0;
+});
+
+// 화면에는 작은 글씨를 보태지 않고 출처와 측정일을 PNG의 UTF-8 설명에 남깁니다.
+function describe(png, credit) {
+  const data = Buffer.from('iTXtDescription\0\0\0\0\0'+credit);
+  const chunk = Buffer.alloc(data.length+8);
+  chunk.writeUInt32BE(data.length-4);
+  data.copy(chunk,4);
+  chunk.writeUInt32BE(crc32(data), chunk.length-4);
+  return Buffer.concat([png.subarray(0,-12),chunk,png.subarray(-12)]);
+}
+
+function valid(png) {
+  if (!png || png.length<45 || png.readBigUInt64BE(0)!==0x89504e470d0a1a0an ||
+      png.toString('ascii',12,16)!=='IHDR' || png.readUInt32BE(16)!==1200 || png.readUInt32BE(20)!==630) return false;
+  let pixels = false;
+  for (let i=8; i+12<=png.length;) {
+    const end = i+8+png.readUInt32BE(i);
+    if (end+4>png.length || crc32(png.subarray(i+4,end))!==png.readUInt32BE(end)) return false;
+    const type = png.toString('ascii',i+4,i+8);
+    if (type==='IDAT') pixels = true;
+    if (type==='IEND') return pixels && end+4===png.length;
+    i=end+4;
+  }
+  return false;
+}
+
+export async function drawCards(site, data, local, put, log, dir) {
+  const font = await cardFont(join(data,'fonts'), local);
+  const preview = !existsSync(wasm);
+  if (preview && !local) throw Error('공유 그림을 만들려면 @resvg/resvg-wasm 2.6.2가 필요합니다. npm ci로 설치하세요.');
+  const version = (preview ? 'webkit' : 'resvg-2.6.2')+hash(font);
+  await mkdir(dir,{recursive:true});
+  let paint, rendered = 0, reused = 0;
+  try {
+    for (const meta of site.cards.values()) {
+      const svg = ticket(meta);
+      const file = join(dir,hash(version+svg)+'.png');
+      let png;
+      try { png = await readFile(file); }
+      catch (e) { if (e.code !== 'ENOENT') throw e; }
+      if (valid(png)) reused++;
+      else {
+        paint ??= await renderer(font, preview, log);
+        png = await paint.draw(svg);
+        if (!valid(png)) throw Error('1200×630 PNG를 만들지 못했습니다. '+meta.image);
+        // 두 빌드가 같은 그림을 함께 그려도 서로의 임시 파일을 건드리지 않습니다.
+        const part = `${file}.${process.pid}.part`;
+        await writeFile(part,png);
+        await rename(part,file);
+        rendered++;
+      }
+      put(meta.image.slice(site.url.length),describe(png,meta.credit));
+    }
+  } finally { await paint?.close?.(); }
+  return {rendered,reused};
 }

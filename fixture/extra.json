@@ -1,6 +1,0 @@
-{
-  "note": "plants.json에 없는 사실만 적습니다. 쓴 해는 SPEC.md와 proto/index.html에, 채널 이름은 2026년 12월 24일 유튜브 oEmbed에 있던 것입니다. 카테고리 이름은 GenRank의 열쇠 houseplants를 우리말로 옮긴 것입니다.",
-  "years": { "naver/soungwoo7377/222137800253": 2020 },
-  "names": { "youtube:Zr3jJkJkHRA": { "name": "식물지식마스터", "id": "@knowledgemastertips" } },
-  "categories": { "houseplants": "실내 식물" }
-}

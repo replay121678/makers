@@ -1,8 +1,7 @@
 // GenRank.com API v2를 읽습니다. 키는 환경 변수 GENRANK_API_KEY에서만 읽고 어디에도 적지 않습니다.
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-
-import { component } from './paths.mjs';
+import { createHash } from 'node:crypto';
 
 const BASE = 'https://www.genrank.com/api/v2';
 
@@ -18,16 +17,23 @@ export async function writeJson(path, value) {
   await rename(path + '.part', path);
 }
 
+// 같은 디렉터리에서 대소문자 충돌이나 윈도 예약 이름이 생겨도 한 조각에 담습니다.
+function component(text) {
+  if (text && text === text.toLowerCase() && Buffer.byteLength(text) <= 160 &&
+      !/[\\/:*?"<>|\x00-\x1f]|[. ]$|^~|^\.git$|^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(text)) return text;
+  return '~' + createHash('sha256').update(text).digest('hex').slice(0,32);
+}
+
 const kst = now => new Date(now + 9 * 3600e3);
 
 // 하루 몫과 1분 몫을 스스로 셉니다. 일요일(한국 시간)에는 참가작 키도 보통 키의 몫만 쓸 수 있습니다.
 export class Meter {
-  constructor({ file, perMinute = 30, perDay = 950, perMonth = 9500, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  constructor({ file, perMinute = 30, perDay = 100, perMonth = 9500, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
     Object.assign(this, { file, perMinute, perDay, perMonth, now, sleep, recent: [], state: null });
   }
   limits() {
     const sunday = kst(this.now()).getUTCDay() === 0;
-    return { minute: sunday ? Math.min(10, this.perMinute) : this.perMinute, day: sunday ? Math.min(95, this.perDay) : this.perDay, month: this.perMonth };
+    return { minute: sunday ? Math.min(10, this.perMinute) : this.perMinute, day: Math.min(sunday ? 95 : 100, this.perDay), month: this.perMonth };
   }
   async load() {
     this.state ??= (this.file && await readJson(this.file)) || {};
@@ -59,17 +65,20 @@ export class Meter {
     const d = headers.get('x-quota-remaining'), m = headers.get('x-quota-month-remaining');
     if (d !== null && d !== '' && Number.isFinite(+d)) s.used = Math.max(s.used, day - +d);
     if (m !== null && m !== '' && Number.isFinite(+m)) s.monthUsed = Math.max(s.monthUsed, month - +m);
+    if (this.file) await writeJson(this.file, s);
   }
 }
 
 // 주간 발행에는 요청한 주와 질문에 실제로 돌아온 정상 답이 필요합니다.
 export function answered(r, week, slug) {
-  return r?.week_start === week && !r.retry && r.question?.slug === slug && !!r.question.text?.trim() &&
-    Array.isArray(r.responses) && r.responses.some(a => a.status === 'ok' && a.response_text?.trim());
+  return r?.week_start === week && !r.retry && !r.replaced_by && !r.question?.replaced_by && !!r.question?.slug && (r.requested_slug ?? r.question.slug) === slug &&
+    typeof r.question.text === 'string' && !!r.question.text.trim() &&
+    Array.isArray(r.responses) && r.responses.some(a => a?.status === 'ok' && typeof a.model_id === 'string' && a.model_id.trim() &&
+      typeof a.response_text === 'string' && a.response_text.trim());
 }
 
 export function createClient({ key = process.env.GENRANK_API_KEY, dir = 'data', fetch = globalThis.fetch, meter, sleep = ms => new Promise(r => setTimeout(r, ms)), timeout = 25000, tries = 4, log = () => {} } = {}) {
-  if (!key) throw new Error('GENRANK_API_KEY가 없습니다. https://www.genrank.com/api-key 에서 받은 키를 환경 변수로 넣어 주십시오');
+  if (!key?.trim()) throw new Error('GENRANK_API_KEY가 없습니다. https://www.genrank.com/api-key 에서 받은 키를 환경 변수로 넣어 주십시오');
   meter ??= new Meter({ file: join(dir, 'quota.json'), sleep });
 
   async function get(path, params = {}, cost = 1) {
@@ -90,7 +99,10 @@ export function createClient({ key = process.env.GENRANK_API_KEY, dir = 'data', 
         continue;
       }
       const body = await res.json().catch(() => ({}));
-      if (res.status === 429 && body.code === 'QUOTA_EXCEEDED') throw new QuotaSpent('GenRank가 오늘 몫을 다 썼다고 알렸습니다');
+      if (res.status === 429 && body.code === 'QUOTA_EXCEEDED') {
+        await meter.heed(new Headers({ 'x-quota-remaining': '0' }));
+        throw new QuotaSpent('GenRank가 오늘 몫을 다 썼다고 알렸습니다');
+      }
       trouble = new ApiError(res.status, body.code || String(res.status), body.error || `HTTP ${res.status}`);
       if (res.status !== 429 && res.status < 500) throw trouble;
       const wait = Number(res.headers.get('retry-after')) || body.retry_after_seconds || 2 ** n;
@@ -100,53 +112,61 @@ export function createClient({ key = process.env.GENRANK_API_KEY, dir = 'data', 
     throw trouble;
   }
 
-  // 한 번 받은 것은 다시 받지 않습니다.
-  async function kept(week, name, load, valid = Boolean) {
-    const file = join(dir, 'raw', week, name + '.json'), have = await readJson(file);
-    if (have && valid(have)) return have;
-    const got = await load();
-    if (!valid(got)) return got;
-    await writeJson(file, got);
-    return got;
-  }
-
+  const file = (week, slug) => join(dir, 'raw', week, 'q', component(slug) + '.json');
   return {
-    get, kept, meter,
-    // 끝난 주만 돌려줍니다. 새 주가 앞에 옵니다.
+    get, meter,
     async weeks() {
       const { runs = [] } = await get('/runs', { weeks: 4 });
-      return [...new Set(runs.filter(r => r.status === 'completed' && (r.scope ?? 'national') === 'national').map(r => r.week_start))].sort().reverse();
+      return [...new Set(runs.filter(r => r.status === 'completed' && (r.scope ?? 'national') === 'national'
+        && /^\d{4}-\d\d-\d\d$/.test(r.week_start)).map(r => r.week_start))].sort().reverse();
     },
-    // 여러 질문의 답. 이미 받은 것은 빼고, 몫이 다하면 받은 데까지만 둡니다.
-    async results(week, slugs, { size = 10, onSave = () => {}, requireAnswers = false } = {}) {
-      const todo = [];
+    async results(week, slugs) {
+      const todo = [], failed = [];
       for (const slug of slugs) {
-        const have = await readJson(join(dir, 'raw', week, 'q', component(slug) + '.json'));
-        if (!have || (requireAnswers && !answered(have, week, slug))) todo.push(slug);
+        if (!answered(await readJson(file(week, slug)), week, slug)) todo.push([slug]);
       }
-      let saved = 0, missing = 0;
+      let saved = 0, batchSize = 10;
       while (todo.length) {
-        const room = Math.min(size, await meter.left());
-        if (!room) return { saved, left: missing + todo.length };
-        const some = todo.splice(0, room);
+        const room = Math.min(batchSize, await meter.left());
+        if (!room) return { saved, left: failed.length + todo.length };
+        const batch = todo.splice(0, room);
+        const ids = batch.map(chain => chain.at(-1));
         let body;
-        try { body = await get('/questions/results', { slugs: some.join(',') }, some.length); } catch (e) {
-          if (e.name === 'QuotaSpent') return { saved, left: missing + todo.length + some.length };
-          throw e;
+        try {
+          body = await get('/questions/results', { slugs: ids.join(',') }, ids.length);
+        } catch (e) {
+          if (e instanceof QuotaSpent) return { saved, left: failed.length + todo.length + batch.length };
+          if (!(e instanceof ApiError) || e.status === 401 || e.status === 403) throw e;
+          // 사라진 질문 하나 때문에 묶음이 거절되면 각각 확인합니다.
+          if (batch.length > 1) {
+            if (![400,404,410].includes(e.status)) throw e;
+            batchSize = 1;
+            todo.unshift(...batch);
+            continue;
+          }
+          failed.push(batch[0][0]);
+          continue;
         }
-        const absent = new Set(some);
-        for (const r of body.results || []) {
-          const slug = r.question?.slug;
-          if (r.week_start !== week || !absent.has(slug) || (requireAnswers && !answered(r, week, slug))) continue;
-          absent.delete(slug);
-          await writeJson(join(dir, 'raw', week, 'q', component(r.question.slug) + '.json'), r);
-          saved++; onSave(r);
+        for (const chain of batch) {
+          const slug = chain.at(-1), original = chain[0];
+          const rows = (body.results || []).filter(r => r?.question?.slug === slug);
+          const row = rows.find(r => r.question.replaced_by || r.replaced_by);
+          const target = row?.question.replaced_by ?? row?.replaced_by ?? body.replaced_by?.[slug];
+          if (target) {
+            const next = typeof target === 'string' ? target : target.slug;
+            if (typeof next === 'string' && next.trim() && !next.includes(',') && !chain.includes(next) && chain.length < 10) {
+              todo.push([...chain, next]);
+            } else failed.push(original);
+            continue;
+          }
+          const result = rows.find(r => answered(r, week, slug));
+          if (!result) { failed.push(original); continue; }
+          // 캐시의 파일 이름은 최초 질문, 내용과 화면의 출처는 마지막 질문입니다.
+          await writeJson(file(week, original), original === slug ? result : {...result, requested_slug:original});
+          saved++;
         }
-        if (requireAnswers) { missing += absent.size; continue; }
-        // 이 주에 재지 않은 질문도 적어 두어 다시 묻지 않습니다.
-        for (const slug of absent) await writeJson(join(dir, 'raw', week, 'q', component(slug) + '.json'), { missing: true });
       }
-      return { saved, left: missing };
+      return failed.length ? { saved, left: failed.length, failed } : { saved, left: 0 };
     },
   };
 }

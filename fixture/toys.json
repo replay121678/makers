@@ -1,0 +1,402 @@
+[
+ {
+  "question": {
+   "slug": "baby-boardgames-best-general",
+   "text": "초등학생과 할 시험용 보드게임을 골라 주세요"
+  },
+  "responses": [
+   {
+    "model_id": "openai/gpt-test",
+    "status": "ok",
+    "response_text": "1. **할리갈리** - 시험 자료로 지어낸 설명입니다. 종을 먼저 치면 이깁니다.\n2. 우주 탐험대 - 목록에 없는 이름입니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "할리갈리"
+     },
+     {
+      "rank": 2,
+      "name": "우주 탐험대"
+     }
+    ]
+   },
+   {
+    "model_id": "google/gemini-test",
+    "status": "ok",
+    "response_text": "스플렌더 주니어가 좋습니다. 할리갈리도 있습니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "스플렌더 주니어"
+     },
+     {
+      "rank": 2,
+      "name": "할리갈리"
+     }
+    ]
+   },
+   {
+    "model_id": "anthropic/claude-test",
+    "status": "ok",
+    "response_text": "할리갈리 딜럭스와 할리갈리를 함께 적은 시험 답입니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "할리갈리 딜럭스"
+     },
+     {
+      "rank": 2,
+      "name": "할리갈리"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/google-ai-overview",
+    "status": "ok",
+    "response_text": "Spot It! 은 영어 이름입니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "스팟 잇!"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/naver-ai-mode",
+    "status": "ok",
+    "response_text": "<script>alert(1)</script> 상어 아일랜드 & 친구",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "상어 아일랜드"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/naver-ai-overview",
+    "status": "ok",
+    "response_text": "부루마블 클래식을 권합니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "부루마블 클래식"
+     }
+    ]
+   },
+   {
+    "model_id": "failed",
+    "status": "error",
+    "response_text": "젠가",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "젠가"
+     }
+    ]
+   },
+   {
+    "model_id": "empty",
+    "status": "ok",
+    "response_text": "  ",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "젠가"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "question": {
+   "slug": "baby-boardgames-best-toddler-boardgames-2",
+   "text": "다섯 살과 할 시험용 보드게임이 있나요"
+  },
+  "responses": [
+   {
+    "model_id": "openai/gpt-test",
+    "status": "ok",
+    "response_text": "루핑루이: 시험 자료로 지어낸 설명이고 비행기가 빙글빙글 돕니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "루핑루이"
+     }
+    ]
+   },
+   {
+    "model_id": "google/gemini-test",
+    "status": "ok",
+    "response_text": "펭귄 얼음 깨기 (시험)\n얼음을 하나씩 두드리는 놀이라고 지어냈습니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "펭귄 얼음 깨기"
+     }
+    ]
+   },
+   {
+    "model_id": "anthropic/claude-test",
+    "status": "ok",
+    "response_text": "루핑 루이 그리고 도블",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "루핑 루이"
+     },
+     {
+      "rank": 2,
+      "name": "도블"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/google-ai-overview",
+    "status": "ok",
+    "response_text": "펭귄 얼음깨기를 추천한다고 지어낸 문장입니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "펭귄 얼음깨기"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/naver-ai-mode",
+    "status": "ok",
+    "response_text": "러시아워 주니어",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "러시아워 주니어"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/naver-ai-overview",
+    "status": "ok",
+    "response_text": "할리갈리 주니어",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "할리갈리 주니어"
+     }
+    ]
+   },
+   {
+    "model_id": "failed",
+    "status": "error",
+    "response_text": "젠가",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "젠가"
+     }
+    ]
+   },
+   {
+    "model_id": "empty",
+    "status": "ok",
+    "response_text": "  ",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "젠가"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "question": {
+   "slug": "board-games-families-kids-ko",
+   "text": "온 가족이 할 시험용 보드게임은 무엇인가요"
+  },
+  "responses": [
+   {
+    "model_id": "openai/gpt-test",
+    "status": "ok",
+    "response_text": "할리갈리",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "할리갈리"
+     }
+    ]
+   },
+   {
+    "model_id": "google/gemini-test",
+    "status": "ok",
+    "response_text": "치킨 차차",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "치킨 차차"
+     }
+    ]
+   },
+   {
+    "model_id": "anthropic/claude-test",
+    "status": "ok",
+    "response_text": "꼬치의 달인: 시험용으로 지어낸 요리 놀이 설명입니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "꼬치의 달인"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/google-ai-overview",
+    "status": "ok",
+    "response_text": "햄버거 타이쿤",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "햄버거 타이쿤"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/naver-ai-mode",
+    "status": "ok",
+    "response_text": "상어 아일랜드",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "상어 아일랜드"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/naver-ai-overview",
+    "status": "ok",
+    "response_text": "흔한남매 방탈출",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "흔한남매 방탈출"
+     }
+    ]
+   },
+   {
+    "model_id": "failed",
+    "status": "error",
+    "response_text": "젠가",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "젠가"
+     }
+    ]
+   },
+   {
+    "model_id": "empty",
+    "status": "ok",
+    "response_text": "  ",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "젠가"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "question": {
+   "slug": "baby-toys-best-sensory-toys-2",
+   "text": "시험용 아기 사운드북을 골라 주세요"
+  },
+  "responses": [
+   {
+    "model_id": "openai/gpt-test",
+    "status": "ok",
+    "response_text": "스마트베어 튤립 사운드북은 시험 자료의 이름입니다.",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "스마트베어 튤립 사운드북"
+     }
+    ]
+   },
+   {
+    "model_id": "google/gemini-test",
+    "status": "ok",
+    "response_text": "핑크퐁 사운드북",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "핑크퐁 사운드북"
+     }
+    ]
+   },
+   {
+    "model_id": "anthropic/claude-test",
+    "status": "ok",
+    "response_text": "타이니 러브 모빌",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "타이니 러브 모빌"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/google-ai-overview",
+    "status": "ok",
+    "response_text": "아기동요세상",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "아기동요세상"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/naver-ai-mode",
+    "status": "ok",
+    "response_text": "립프로그 100 워드북",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "립프로그 100 워드북"
+     }
+    ]
+   },
+   {
+    "model_id": "serpapi/naver-ai-overview",
+    "status": "ok",
+    "response_text": "어스본 사운드북",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "어스본 사운드북"
+     }
+    ]
+   },
+   {
+    "model_id": "failed",
+    "status": "error",
+    "response_text": "젠가",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "젠가"
+     }
+    ]
+   },
+   {
+    "model_id": "empty",
+    "status": "ok",
+    "response_text": "  ",
+    "entities": [
+     {
+      "rank": 1,
+      "name": "젠가"
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,15 +1,16 @@
 {
-  "name": "mandeun-saramdeul",
+  "name": "borrow-first",
   "version": "1.0.0",
-  "description": "AI가 인용한 글쓴이의 지문을 보여 줍니다.",
+  "description": "AI가 추천한 물건을 동네에서 빌려주는 곳과 요금, 전화번호를 찾습니다.",
   "type": "module",
+  "homepage": "https://replay121678.github.io/makers",
   "license": "MIT",
   "private": true,
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
     "week": "node src/week.mjs",
     "build": "node src/build.mjs",
     "start": "node src/serve.mjs"

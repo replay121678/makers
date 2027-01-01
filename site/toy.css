@@ -1,0 +1,279 @@
+/* teum: no, 사기 전에 빌리기 */
+@view-transition{navigation:auto}
+::view-transition-group(*){animation-duration:.35s}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+
+:root{--ink:#15231c;--text:#f6f2e4;--wall:#274635;--line:#ffffff2e;--tag:#ffd84a;--mint:#86c19c;--soft:#c3d1c6;--side:max(24px,calc(50vw - 640px));color-scheme:dark}
+body{font:17px/1.5 "Gothic A1",system-ui,"Malgun Gothic",sans-serif;color:var(--text);background:var(--wall);letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+a{color:inherit;text-underline-offset:4px}
+ul{list-style:none;padding:0}
+:focus-visible{outline:3px solid var(--tag);outline-offset:3px}
+header{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:6px var(--side)}
+header a{text-decoration:none;font-weight:700;display:inline-flex;align-items:center;min-height:44px}
+header nav{display:flex;gap:24px}
+.news p:not([hidden]){margin:0 var(--side) 10px;padding:9px 16px;background:var(--tag);color:var(--ink);font-weight:700}
+h1{font-size:clamp(33px,4.7vw,64px);line-height:1.22;font-weight:800;letter-spacing:-.055em;padding:14px var(--side) 0}
+h1>span{display:inline-block}
+h1 i{font-style:normal;white-space:nowrap}
+h1 select,h1 .pick{display:inline-block;appearance:none;font:inherit;letter-spacing:inherit;color:var(--tag);border:0;border-radius:0;cursor:pointer;text-decoration:none;padding:0 .5em 0 0;line-height:1.2;min-height:44px;field-sizing:content;
+ background:linear-gradient(var(--tag),var(--tag)) 0 100%/100% 4px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 12'%3E%3Cpath d='M0 0h22L11 12z' fill='%23ffd84a'/%3E%3C/svg%3E") right 55%/.36em auto no-repeat}
+option{background:var(--wall);color:var(--text)}
+@supports not (field-sizing:content){h1 select{width:calc(var(--letters)*.95em + .5em)}}
+.choices{padding:0 var(--side)}
+.choices nav{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:10px}
+.choices a{min-height:44px;min-width:44px;display:inline-flex;align-items:center}
+[aria-current]{font-weight:800}
+.lead{font-size:19px;padding:10px var(--side) 0}
+h1,h2,.lead,.choices,.miss p{position:relative;z-index:1}
+section .lead{padding:4px 0 0}
+.from{max-width:calc(46em + var(--side));padding-top:22px}
+.keep{white-space:nowrap}
+.chip{display:inline-block;width:26px;height:16px;margin-right:4px;vertical-align:-2px;background:var(--tag);clip-path:polygon(5px 0,100% 0,100% 100%,5px 100%,0 11px,0 5px)}
+.chip.toy{background:var(--mint)}
+
+/* 선반장. 칸마다 장난감 하나가 추천한 AI의 수만큼 쌓은 블록 위에 있습니다. 한 줄은 --n칸이고, 칸의 높이는 그 줄에서 가장 높은 탑이 정합니다.
+   칸의 그림에는 위에서 비추는 띠 조명의 빛이 들어 있습니다. */
+.shelf{--n:8;--gap:12px;--cell:calc((min(100vw,1440px) - 2*var(--pad) - (var(--n) - 1)*var(--gap))/var(--n));--pad:max(20px,min(var(--side),40px));--bw:calc(var(--cell) - 30px);--bh:calc(var(--bw)*.21);
+ display:grid;grid-template-columns:repeat(var(--n),var(--cell));justify-content:center;gap:0 var(--gap);margin:26px calc(50% - 50vw) 0}
+.shelf li,.shelf a{display:grid;grid-template-rows:subgrid;grid-row:span 2;min-width:0}
+.shelf a{text-decoration:none}
+.box{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:calc(var(--cell)*.86 + var(--b)*var(--bh) + 34px);padding:22px 0 9px;border-image:url(img/niche/lit.webp) 28 fill/14px stretch;box-shadow:0 8px 0 -1px #d1a26b,0 9px 0 -1px #8a6236,0 14px 12px -2px #0b1a1299;isolation:isolate}
+.off .box{border-image-source:url(img/niche/dark.webp);box-shadow:0 8px 0 -1px #6f5c3c,0 9px 0 -1px #45391f,0 14px 12px -2px #0b1a1299}
+/* 그림의 흰 바탕을 날려 칸의 벽에 그대로 비치게 합니다. */
+.box img,.niche img{display:block;height:auto;object-fit:contain;object-position:50% 100%;filter:brightness(1.1);mix-blend-mode:multiply;transition:translate .25s}
+.box img{width:calc((var(--cell) - 26px)*var(--s,1));max-height:calc(var(--cell)*.84)}
+.shelf a:hover img{translate:0 -6px}
+.by{display:grid;justify-items:center}
+.by>*{box-shadow:0 5px 7px -2px #4a2f0a66}
+.by i{width:var(--bw);height:var(--bh);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:calc(var(--bw)*.118);line-height:1;letter-spacing:-.04em;white-space:nowrap;border-radius:1.6%/6.4%;background:var(--b1) 0 0/100% 100%}
+.by>*{color:#fffaf0}
+.by .other{--b1:url(img/block/dark.webp)}
+.by .gemini{--b1:url(img/block/gemini.webp)}.by .claude{--b1:url(img/block/claude.webp);color:var(--ink)}.by .google{--b1:url(img/block/google.webp)}.by .brief{--b1:url(img/block/brief.webp)}
+.by .gpt{--b1:url(img/block/gpt.webp);color:var(--ink)}.by .mode{--b1:url(img/block/mode.webp);color:var(--ink)}
+/* 꺼진 칸에서는 빛깔만 보입니다. 이름은 불이 켜진 칸에서 읽습니다. */
+.off .by i{font-size:0}
+.off .by i{background-color:#87968a;background-blend-mode:multiply;box-shadow:none}
+/* 손으로 쌓은 것처럼 조금씩 어긋납니다. */
+.by>:nth-child(2n){translate:1.2%}.by>:nth-child(3n){translate:-1%}li:nth-child(2n) .by>:nth-child(2n+1){translate:-1.3%}li:nth-child(3n) .by>:nth-child(2n){translate:-.6%}
+/* 이름은 칸 아래 선반장에 붙입니다. 이 동네에 있는 것의 이름표는 노랗습니다. */
+.tag{justify-self:center;align-self:start;margin:20px 0 34px;max-width:100%;padding:5px 4px;text-align:center;line-height:1.2}
+.tag b{display:block;font-size:17px;letter-spacing:-.05em}
+.tag small{display:block;font-size:14px}
+.on .tag{color:var(--ink);background:var(--tag);padding:6px 11px 5px;box-shadow:0 3px 5px #0b1a1266}
+.off .tag{color:var(--soft)}
+.off .tag b{font-weight:400}
+.off .tag small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:1181px){.room li{order:var(--i)}}
+.all{padding:64px var(--side) 0;font-size:clamp(25px,3vw,40px);letter-spacing:-.05em}
+.all b{color:var(--tag)}
+@media(min-width:761px) and (max-width:1180px){.shelf{--n:6}}
+@media(max-width:760px){.shelf{--n:3;--gap:9px;--pad:14px;--bw:calc(var(--cell) - 22px)}.box{border-image-width:10px;padding:18px 0 7px}}
+
+section{padding:56px var(--side) 0}
+h2{font-size:30px;line-height:1.3;letter-spacing:-.045em}
+.answers{display:block;width:100%;height:auto;margin:22px 0 24px;fill:#426a53;overflow:visible}
+.answers .toy{fill:var(--mint)}
+.answers .yes{fill:var(--tag)}
+.fact p{font-size:20px;max-width:36em;margin-top:12px}
+.fact a{font-size:17px;font-weight:700}
+/* 장난감 한 쪽과 첫 장면. 불이 켜진 칸 하나에 장난감과, AI마다 한 말을 새긴 널이 있습니다. */
+.one{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:48px;padding:0 var(--side) 0;align-items:start}
+.head{grid-column:1/-1;margin:0 calc(-1*var(--side));padding-bottom:26px}
+.niche{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;padding:38px 34px 14px;border-image:url(img/niche/wide.webp) 76 fill/38px stretch;--plank:58px;min-height:min(560px,100vh - 130px);margin-bottom:26px}
+/* 칸을 받치는 선반의 앞면입니다. */
+.niche::after{content:"";position:absolute;left:-8px;right:-8px;top:calc(100% - 14px);height:26px;background:url(img/niche/edge.webp) 50% 50%/900px 100%;box-shadow:0 12px 14px -3px #0b1a12a6,inset 0 2px 0 #f3d6a24d}
+.top{display:flex;align-items:flex-end;justify-content:center;gap:22px}
+.niche img{width:auto;max-width:min(270px,52%);max-height:clamp(120px,100vh - 230px - var(--b)*var(--plank),262px)}
+.niche .by{padding-bottom:6px}
+.niche li{box-shadow:0 7px 10px -3px #4a2f0a80;width:100%;min-height:var(--plank);display:grid;border-image:var(--b1) 14 fill/9px 10px stretch}
+.niche li>a,.every li{display:grid;grid-template-columns:132px minmax(0,1fr);gap:8px;align-items:center;padding:4px 14px 4px 18px;line-height:1.24}
+.niche li>a{text-decoration:none}
+.niche li>a:hover q{text-decoration:underline;text-decoration-thickness:1px}
+.near{display:none}
+.niche li b{font-size:17px;letter-spacing:-.045em}
+.niche q{quotes:none}.niche :is(q,span){font-size:18.5px;letter-spacing:-.045em}
+/* 장난감 옆에 세워 둔 노란 대여 카드입니다. */
+.card{position:relative;flex:0 1 auto;max-width:226px;margin-bottom:-1px;color:var(--ink);text-decoration:none;line-height:1.24;padding:38px 20px 16px;rotate:1.6deg;transform-origin:100% 100%;filter:drop-shadow(-3px 5px 5px #4a2f0a73);transition:translate .2s}
+.card::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle 7px at 50% 19px,#e9d9b0 6.2px,#a4822b 7px,#0000 7.4px),var(--tag);clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%,0 16px)}
+.card:hover{translate:0 -4px}
+.each{display:block}
+.card b{display:block;font-size:22px;letter-spacing:-.05em;word-break:keep-all}
+.card small{display:block;margin-top:5px;font-size:16px;line-height:1.3}
+.card u{display:inline-block;margin-top:7px;font-size:17px;font-weight:700;text-underline-offset:4px}
+.yes{color:var(--tag)}
+/* 질문 한 쪽. 추천된 장난감이 여섯 AI의 널 위에 나란히 서 있습니다. */
+.every{margin:26px var(--side) 40px;min-height:0;padding-top:46px}
+.every::after{background-size:100% 100%}
+.every .top{gap:10px 2%;flex-wrap:wrap}
+.every img{max-width:78px;max-height:104px}
+.every li{--plank:62px;padding-block:8px}
+.every p{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:18px;letter-spacing:-.045em}
+.every p>*{font-size:inherit}
+.every .same{display:inline-block;width:auto;color:var(--ink);background:var(--tag);padding:5px 10px 3px;font-weight:700;text-decoration:none;box-shadow:0 2px 4px #4a2f0a73}
+.every .edition{color:inherit;font-weight:400;padding:5px 0 3px}
+.every a:hover{text-decoration:underline}
+.scene{grid-template-columns:minmax(0,1fr) min(590px,46vw);column-gap:32px}
+.scene .head{grid-column:1;align-self:center;margin:0;padding:0 0 26px}
+.scene :is(h1,.lead,.choices,.cite){padding-inline:0}
+.scene h1{font-size:min(68px,(100vw - 2*var(--side) - min(590px,46vw) - 34px)/var(--em));line-height:1.38;padding-top:0}
+.scene h1>span{display:block;width:max-content;max-width:100%}
+.cite{padding:20px 0 0;font-size:16px;color:var(--soft)}
+.from+.from{padding-top:4px}
+.tickets{padding:26px var(--side) 0 0;align-self:start;display:grid;gap:26px}
+.one .tickets{padding:12px 0 26px}
+.one:not(.scene) .niche{--plank:54px}
+.one:not(.scene) .niche img{max-height:clamp(130px,100vh - 306px - var(--b)*54px,262px)}
+.more{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));padding:40px var(--side) 0}
+.more .ticket{max-width:620px}
+.ticket{position:relative;color:var(--ink);background:var(--tag);padding:52px 30px 24px;line-height:1.4;clip-path:polygon(34px 0,calc(100% - 34px) 0,100% 34px,100% 100%,0 100%,0 34px)}
+.ticket :focus-visible{outline-color:var(--ink)}
+/* 표는 벽의 못에 걸려 있습니다. */
+.hole{position:absolute;left:50%;top:13px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:radial-gradient(circle 7px at 50% 38%,#e9ece8 0 1.5px,#8d938e 5px,#5a605b 6.4px,#0000 7px),var(--wall);box-shadow:0 0 0 4px #a9815c,inset 0 2px 4px #15231c66}
+.where{font-weight:700}
+.ticket h2{font-size:30px}
+.ticket dl{margin:12px 0 14px}
+dl div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 12px;padding:7px 0;border-top:1px solid #15231c40}
+dt{font-weight:700}
+dd em{display:block;font-style:normal;font-weight:700}
+.call{display:block;background:var(--ink);color:#fff;text-decoration:none;font-weight:700;font-size:20px;text-align:center;padding:14px 15px}
+.call span{display:block;font-size:16px;font-weight:400}
+.tel{display:grid;place-items:center;min-height:44px;margin-top:6px;font-weight:700}
+.hint{font-size:16px;margin-top:8px}
+.date{font-size:15px;margin-top:10px}
+.plan{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid #15231c40}
+.plan label{grid-column:1/-1;display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:center;font-weight:700}
+.plan :is(input,button){font:inherit;letter-spacing:inherit;min-height:44px;border:2px solid var(--ink);border-radius:0;background:none;color:var(--ink);padding:6px 12px;min-width:0}
+.plan input{background:#fff6cf;color-scheme:light}
+.plan button{font-weight:700;cursor:pointer}
+.plan button:hover{background:#15231c1f}
+.plan button:disabled{opacity:.45;cursor:default}
+.plan p{grid-column:1/-1;font-size:16px;line-height:1.4}
+dd a{display:inline-block;padding:11px 0;margin:-11px 0}
+button.call{width:100%;border:0;font:inherit;font-weight:700;font-size:20px;cursor:pointer}
+/* 달력에 넣은 것은 첫 화면 맨 위에 남은 날과 함께 나옵니다. */
+.mine{display:flex;flex-wrap:wrap;align-items:center;gap:0 .35em;margin:6px var(--side) 14px;padding:2px 18px;color:var(--ink);background:var(--tag);font-size:18px}
+.mine a{font-weight:700;display:inline-flex;align-items:center;min-height:44px}
+.mine button{font:inherit;color:inherit;background:none;border:0;text-decoration:underline;text-underline-offset:4px;min-height:44px;margin-left:auto;cursor:pointer}
+/* 목록이 없는 동네. 전화로 물어볼 말과 번호입니다. */
+.ringing{padding-top:26px;column-gap:36px}
+.ringing .names.same{grid-template-columns:repeat(4,1fr);gap:0 6px;padding:30px 24px 14px}
+.ringing .same img{max-width:100px;max-height:96px}
+.same small{display:block;font-weight:400;font-size:15px}
+.words{font-size:21px;font-weight:700;margin:14px 0 20px;letter-spacing:-.04em}
+.phones>div{columns:3 340px;column-gap:44px;margin-top:20px}
+.phones>div>div{display:inline-block;vertical-align:top;width:100%;break-inside:avoid;padding-bottom:26px}
+.two{grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))}
+.four{padding-top:34px}
+.phones h3{font-size:21px;letter-spacing:-.04em;padding-bottom:4px}
+.phones li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;border-top:1px solid var(--line);padding:8px 0;line-height:1.35}
+.phones li>b{font-weight:400}
+.phones li>a{grid-column:2;grid-row:1/3;display:grid;place-items:center;min-height:44px;font-weight:700;white-space:nowrap}
+.phones small{font-size:15px;color:var(--soft)}
+.list ul{margin-top:12px}
+.list a{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;min-height:48px;border-top:1px solid #15231c40;text-decoration:none}
+.list a:hover b{text-decoration:underline}
+.list em{font-style:normal;font-weight:700;white-space:nowrap}
+/* 그 동네에 없으면 장난감의 불은 꺼지고, 대신 있는 것에 불이 켜집니다. */
+.miss{display:none;padding:36px var(--side) 0}
+.miss:target{display:block}
+.miss p{font-size:21px}
+.fact{padding-top:48px}
+.fact a,small a,.date a,.miss p a,.cite a,.lead a{display:inline-block;padding:6px 0;margin:-6px 0}
+.said h3{font-size:20px;margin-top:30px;letter-spacing:-.04em}
+.said ul{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 48px}
+.said li{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.said q{display:block;quotes:none;font-size:19px;margin-bottom:4px}
+.said small,.asked small{font-size:15px;color:var(--soft)}
+table{margin:32px var(--side) 0;border-collapse:collapse;font-size:20px;min-width:min(760px,calc(100% - 2*var(--side)))}
+th,td{text-align:left;padding:10px 24px 10px 0;border-bottom:1px solid var(--line)}
+td{white-space:nowrap}
+td b{font-size:34px;letter-spacing:-.05em}
+.rules dl{margin-top:12px;max-width:52em}
+.rules dl div{border-color:var(--line);padding:12px 0}
+/* 이름 하나가 벽돌 하나입니다. 세 층의 높이가 곧 저마다의 몫입니다. */
+.wall{margin:22px var(--side) 0}
+section .wall{margin-inline:0}
+.group{font-size:22px;line-height:1.2;letter-spacing:-.04em;padding:26px 0 8px;display:flex;align-items:baseline;gap:10px}
+.group:first-child{padding-top:0}
+.group b{font-size:42px;letter-spacing:-.06em}
+.names{display:flex;flex-wrap:wrap;font-size:20px;line-height:1.2;letter-spacing:-.045em}
+.names li{flex:1 1 auto;display:flex}
+.names :is(a,span){flex:1;display:grid;place-items:center;min-height:44px;padding:4px 15px;white-space:nowrap;text-decoration:none;border:solid #0000;border-width:7px 8px;border-image:var(--b1) 14 fill/7px 8px stretch;padding:0 7px;min-height:44px}
+/* 빌려주는 이름은 불이 켜진 칸에 그 장난감이 서 있고, 나머지는 어두운 칸에 이름만 있습니다. */
+.names.same{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(90px,100%/(var(--c,13) + .5)),1fr));gap:0;padding:28px 20px 12px;border-image:url(img/niche/wide.webp) 76 fill/24px stretch;font-size:16px;font-weight:700;color:var(--ink);isolation:isolate}
+.same li,.names.same a{display:grid;grid-template-rows:subgrid;grid-row:span 2;min-width:0}
+.names.same a{border:0;padding:0;place-items:stretch;text-align:center;white-space:normal;line-height:1.15}
+.same img{display:block;place-self:end center;width:auto;height:auto;max-width:min(92%,104px);max-height:104px;filter:brightness(1.1);mix-blend-mode:multiply;transition:translate .2s}
+.same a:hover img{translate:0 -5px}
+/* 줄마다 널 하나가 깔리고 이름표는 그 널에 걸립니다. */
+.names.same span{display:block;min-height:0;border:0;padding:12px 2px 16px;white-space:normal;background:url(img/niche/edge.webp) 0 0/900px 9px repeat-x}
+.same b{word-break:keep-all;display:inline-block;background:var(--tag);padding:3px 5px 2px;margin-bottom:4px;font-size:15px;box-shadow:0 2px 3px #4a2f0a59}
+.names:is(.edition,.none){padding:15px 13px 11px;border-image:url(img/niche/dark.webp) 28 fill/13px stretch}
+.edition{--b1:url(img/block/wood.webp);color:var(--ink);font-weight:700}
+.names.none{--b1:url(img/block/dark.webp);color:#e4ebe3}
+.names a:hover{text-decoration:underline}
+.asked{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 32px}
+.asked li{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:44px;border-top:1px solid var(--line)}
+footer{padding:64px var(--side) 48px;font-size:15px;color:var(--soft)}
+footer a{margin-right:8px;display:inline-block;padding:6px 0}
+@media(max-width:1100px){.one{column-gap:28px}.niche{padding-inline:26px}.niche li>a{grid-template-columns:minmax(0,1fr);gap:0}.niche li{--plank:64px}.niche :is(li b,q,span){font-size:16px}}
+@media(max-width:760px){
+  :root{--side:20px}
+  header{padding-block:2px}
+  header nav{gap:16px;font-size:16px}
+  h1{padding-top:6px;font-size:min(33px,8.4vw,(100vw - 40px)/var(--em,1))}
+  .lead{font-size:17px;padding-top:10px}
+  .tag{margin:17px 0 26px}
+  .on .tag{padding-inline:8px}
+  .tag b{font-size:16px}
+  .one{display:flex;flex-direction:column;align-items:stretch;padding:0 8px}
+  .head,.scene .head{margin:0 -8px;padding-bottom:12px}
+  .scene .head{display:contents}
+  .scene :is(h1,.lead,.choices,.cite){padding:0 12px}
+  .scene h1{font-size:min(33px,8.4vw,(100vw - 40px)/var(--em,1));padding-top:6px;margin-bottom:8px}
+  .scene .lead{font-size:16px;margin-bottom:12px;text-wrap:balance}
+  .scene .cite{order:1;font-size:15px;line-height:1.5;padding-top:2px}
+  .niche{--plank:49px;padding:24px 15px 8px;border-image-width:24px;min-height:0;margin-bottom:24px}
+  .niche::after{left:-8px;right:-8px;top:calc(100% - 8px);height:18px}
+  .top{gap:12px}
+  .niche img{max-width:51%;max-height:max(130px,min(176px,100svh - 400px - var(--b)*49px))}
+  .niche li>a{display:block;align-content:center;padding:3px 10px;line-height:1.3}
+  .near{display:block}
+  .every{margin-inline:8px}
+  .every img{max-width:17%;max-height:70px}
+  .every img:nth-child(n+6){display:none}
+  .every li{grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 12px}
+  .every p{gap:6px 11px;font-size:16px}
+  .niche :is(li b,q,span){font-size:15.5px;letter-spacing:-.05em}
+  .card{max-width:46%;padding:30px 13px 11px}
+  .card::before{background:radial-gradient(circle 6px at 50% 16px,#e9d9b0 5.2px,#a4822b 6px,#0000 6.4px),var(--tag)}
+  .card b{font-size:18px}
+  .card small{font-size:15px;margin-top:4px;line-height:1.25}
+  .card u{font-size:15.5px;margin-top:5px}
+  .ringing{padding-top:16px}
+  .ringing .names.same{padding:22px 14px 8px}
+  .ringing .same img{max-width:100%;max-height:70px}
+  .mine{margin:0 20px 8px;font-size:16px;padding:0 12px}
+  .wall{margin-top:16px}
+  .group{font-size:18px;gap:8px}
+  .group b{font-size:38px}
+  .names.same{padding:24px 14px 8px}
+  .one:not(.scene) .niche{--plank:49px}
+  .names{font-size:16px}
+  .names :is(a,span){padding:3px 2px;white-space:normal;text-align:center;line-height:1.25}
+  .names li{max-width:100%}
+  .all{font-size:min(25px,(100vw - 40px)/14)}
+  .tickets{padding:14px 20px 0}
+  .one .tickets{padding:14px 12px 0}
+  .ticket{padding:46px 20px 20px}
+  .ticket h2{font-size:25px}
+  dl div{grid-template-columns:88px minmax(0,1fr)}
+  h2{font-size:25px}
+  section{padding-top:44px}
+  .fact p{font-size:18px}
+  .said li{grid-template-columns:minmax(0,1fr);gap:2px}
+  th,td{padding-right:10px;font-size:15px}td b{font-size:26px}
+}
+@media(max-width:345px){.keep,.source{white-space:normal}}
+@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}.box img,.card{transition:none}}
