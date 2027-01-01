@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { csvRows, phoneNumbers, won } from './loans.mjs';
 import { aiName, saidAbout } from './borrow.mjs';
+import { edition, plain, whole } from '../site/match.js';
+export { plain };
 
 export const toyQuestions = {
   school: 'baby-boardgames-best-general',
@@ -89,6 +91,15 @@ export const areas = [
   ['iksan', '익산시'], ['muan', '무안군'], ['jinan', '진안군'], ['haenam', '해남군'], ['uljin', '울진군'],
 ].map(([slug, name]) => ({ slug, name }));
 
+// 상품 제목이나 답에서 그 장난감을 알아보는 꼴입니다. 빈칸과 기호를 뺀 글에서 찾고, 겹치면 긴 쪽을 씁니다.
+const inTitles = {
+  // 「튤」은 그림에서 「툴」이나 「틀」로 읽히기도 합니다.
+  tulip:['[튤툴틀]립.{0,3}사운드북'], dobble:['도블','스팟잇','spotit'], rummi:['[루류]미큐브'], davinci:['다[빈비]치코드'], rush:['러시아워주니어'], hallicups:['할리갈리컵스','스피디컵스'], modoo:['모두의마블'], marble:['부루마블'],
+  table:['코니스.{0,4}에듀테이블'], mobile:['타이니러브.{0,16}모빌(?!홀더)'], pinkfong:['핑크퐁.{0,16}사운드북'], usborne:['어스본.{0,16}사운드북'], rabbit:['블루래빗.{0,16}사운드북'],
+  touch:['터치터치.{0,8}사운드북'], leap:['립프로그.{0,8}100.{0,3}(?:워드북|단어)'], uno:['우노'], dingding:['딩딩링'], sibling:['흔한남매방탈출'],
+};
+export const seek = toys.flatMap(t => (inTitles[t.key] ?? [plain(t.name)]).map(source => [t.key, source, 'same'])).concat([['rush','러시아워','edition']]);
+
 // 목록마다 이름이 든 칸과 자료 번호가 다릅니다. at은 같은 지역의 지점을 가르는 열쇠입니다.
 // gone은 2027년 1월 1일에 그 도서관의 누리집에서 찾아보니 이미 없는 것입니다. 찾는 화면이 있는 관악구, 성북구, 광주 서구, 익산시만 이렇게 볼 수 있었습니다.
 const lists = [
@@ -108,15 +119,6 @@ const lists = [
   { src:15130117, area:'uljin', name:'장난감명', date:'2024-07-18', at:'도서관명', count:'보유수량' },
 ];
 
-// 괄호 속 설명, 「보드게임」, 권장 나이, 빈칸은 이름으로 치지 않습니다. 「보드게임(젠가)」처럼 괄호 안에만 이름이 있으면 그것을 씁니다.
-const letters = s => s.replace(/보드\s*게임|\d+세\s*이상|[™®]/g, '').replace(/[^0-9a-z가-힣]/g, '');
-const edition = /^(주니어|키즈|컵스|클래식|딜럭스|디럭스|포켓몬|마블|익스트림)/;
-export const plain = name => {
-  const s = name.replaceAll('™','').normalize('NFKC').toLowerCase();
-  return letters(s.replace(/\(([^)]*)\)|\[([^\]]*)\]/g, (_, a, b) => edition.test(letters(a ?? b)) ? a ?? b : '')) || letters(s);
-};
-// 괄호 속 말까지 넣은 이름입니다. 목록의 「할리갈리[디럭스]」는 답의 「할리갈리 딜럭스」와 같습니다.
-const whole = name => letters(name.replaceAll('™','').normalize('NFKC').toLowerCase()).replaceAll('딜럭스', '디럭스');
 const editions = new Map(toys.map(t => [t.key, new Set(t.other.map(whole))]));
 
 // 답에 나온 이름이 그 물건인지, 「주니어」나 「클래식」이 붙은 다른 판인지 가릅니다.
@@ -136,7 +138,9 @@ export function sameName(toy, name, n = plain(name), full = whole(name)) {
 
 // 물건 하나에 목록 한 줄이 여럿일 수 있어, 지점과 이름마다 한 번씩만 두고 수를 더합니다.
 export async function readToyLists(dir = fileURLToPath(new URL('../loans/toys/', import.meta.url))) {
-  const found = new Map(toys.map(t => [t.key, []])), left = [];
+  const found = new Map(toys.map(t => [t.key, []])), left = [], more = new Map();
+  // 「사운드북」이나 「병원놀이」처럼 흔한 말만 적힌 줄은 어느 물건인지 알 수 없어 넣지 않습니다.
+  const common = new Set(JSON.parse(await readFile(join(dir, '../common.json'), 'utf8'))), known = seek.map(([, source]) => new RegExp('^(?:'+source+')'));
   const totals = [];
   for (const list of lists) {
     const rows = csvRows(await readFile(join(dir, list.dir ?? '', list.src+'.csv'), 'utf8')).filter(r => r[list.name] && (!list.keep || list.keep(r)));
@@ -146,6 +150,10 @@ export async function readToyLists(dir = fileURLToPath(new URL('../loans/toys/',
       const line = r[list.name].replace(/\/$/, '').trim();
       if (list.gone?.test(line)) continue;
       const normalized = plain(line), full = whole(line);
+      // 선반에 없는 장난감도 캡처에서 찾을 수 있게, 목록의 이름마다 어느 곳에 있는지 적어 둡니다. 끝의 번호는 같은 물건을 여럿 둔 것입니다.
+      const any = normalized.replace(/(?<=[가-힣a-z])\d{1,2}$/, '');
+      if (!list.extra && any.length > 3 && any.length < 25 && !common.has(any) && !known.some(k => k.test(any)))
+        more.set(any, (more.get(any) ?? new Set()).add(list.area+'|'+(list.at ? r[list.at] : '')));
       for (const toy of toys) {
         // 만든 회사가 다른 칸에 적힌 목록에서는 「에듀테이블」처럼 회사 이름이 빠진 줄도 알아봅니다.
         const maker = makers[toy.key];
@@ -178,7 +186,7 @@ export async function readToyLists(dir = fileURLToPath(new URL('../loans/toys/',
     for (const [line, same] of Map.groupBy(items, i => i.line))
       found.get(key).push({ area:l.area, at:l.at, line, how, count:same.length, date:l.date, phones:[], as:same[0].as, one:fill(l.one, same[0]), find:fill(l.find) });
   }
-  return { found, left, totals, looked };
+  return { found, left, totals, looked, more };
 }
 
 // 답이 빌리는 길을 말했을 수 있는 낱말입니다. 이런 답이 오면 「빌려 보라는 말은 없었습니다」를 쓰지 않습니다.
@@ -240,7 +248,7 @@ export function toyAnswers(results, week, all = true) {
 }
 
 // 이번 주에 빠진 물건은 마지막으로 추천된 주의 답을 그대로 두어 쪽의 주소가 사라지지 않게 합니다.
-export function toyCases([now, ...before], { found, left, totals, looked }) {
+export function toyCases([now, ...before], { found, left, totals, looked, more }) {
   const { names, asked } = now;
   const exact = (p, name) => [p.line, ...p.as ?? []].some(s => whole(s) === whole(name));
   const cases = toys.map(t => {
@@ -264,5 +272,17 @@ export function toyCases([now, ...before], { found, left, totals, looked }) {
     return places.some(p => n.own ? p.how === 'same' : exact(p,n.name)) ? 'same' : 'edition';
   };
   for (const n of names) n.how = how(n);
-  return { cases, asked, left, totals, looked, names };
+  return { cases, asked, left, totals, looked, names, more };
+}
+
+// 브라우저가 캡처에서 이름을 맞출 때 쓰는 표입니다. 빌리는 곳은 libs의 차례로 적습니다.
+export function nameTable({ cases, more, libraries, looked }) {
+  const at = new Map(libraries.map((l, i) => [l.area+'|'+l.at, i])), on = new Set(cases.map(c => c.key));
+  const toys = Object.fromEntries(cases.map(c => [c.key, { name:c.name, at:libraries.flatMap((l, i) => {
+    const here = c.places.filter(p => p.area === l.area && p.at === l.at);
+    return here.length ? [[i, here.reduce((n, p) => n + p.count, 0), here.some(p => p.how === 'same') ? 'same' : 'edition']] : [];
+  }) }]));
+  return { areas:Object.fromEntries(areas.map(a => [a.slug, a.name])), libs:libraries.map(l => ({ area:l.area, name:l.name, fee:l.fee.split(', 다자녀')[0], who:l.short ?? '조건은 전화로 확인', rule:l.rule, find:looked.find(k => k.area === l.area && k.at === l.at && k.area === 'seoul')?.find.replace('{kind}', 'toy') })),
+    toys, seek:seek.filter(([key]) => on.has(key)),
+    more:Object.fromEntries([...more].map(([name, places]) => [name, [...places].map(p => at.get(p)).filter(i => i !== undefined)]).filter(([, l]) => l.length).sort(([a], [b]) => a < b ? -1 : 1)) };
 }

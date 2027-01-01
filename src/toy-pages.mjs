@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { page, esc, out, source } from './html.mjs';
 import { closed, longDay } from './ko.mjs';
 import { bare } from './borrow.mjs';
-import { areas, plain } from './toys.mjs';
+import { areas, nameTable, plain } from './toys.mjs';
+import { findInLines, said as picks, slip, spot, sum } from '../site/match.js';
 
 // 그림마다 너비 720에 맞춘 높이입니다.
 const sizes = JSON.parse(readFileSync(new URL('../site/toy-sizes.json', import.meta.url), 'utf8'));
@@ -181,12 +182,43 @@ function board(show) {
 <p class="lead">${longDay(list.date)}에 나온 ${out(`https://www.data.go.kr/data/${list.src}/fileData.do`, '공공데이터포털의 목록')}에 적힌 대여 횟수를 더했습니다. 언제부터 센 것인지는 목록에 없습니다. <span class="keep">${source(show.week, link(rows[0].x.asked[0].slug))}</span></p></section>`;
 }
 
+// 보기 장바구니입니다. 브라우저에서 읽은 줄을 그대로 두고, 이 동네의 표를 같은 규칙으로 미리 붙여 둡니다.
+const sample = JSON.parse(readFileSync(new URL('../site/cart-sample.json', import.meta.url), 'utf8'));
+const pct = (n, of) => (n/of*100).toFixed(2)+'%';
+// 이름표에, 그 장난감을 가장 많은 AI가 말한 질문을 함께 적습니다.
+export function tableOf(show) {
+  if (show.table) return show.table;
+  const t = nameTable(show), asks = [];
+  for (const x of show.cases) {
+    const { q, many } = heard(x).reduce((best, c) => c.many > best.many ? c : best);
+    if (many) t.toys[x.key].ai = [many, (asks.findIndex(a => a[0] === q.slug && a[2] === q.week)+1 || asks.push([q.slug, q.text, q.week]))-1, x.quoted ? 1 : 0];
+  }
+  return show.table = Object.assign(t, { asks, week:show.week });
+}
+function cart(show, area, towns) {
+  const names = tableOf(show), { w, h, lines } = sample, found = findInLines(lines, names).map(x => [x, slip(x, names, area.slug)]), hits = found.filter(([, s]) => s), r = sum(hits.map(([x]) => x), names, area.slug);
+  // 표의 크기는 휴대폰에서 그릴 때의 크기로 어림합니다.
+  const taken = [], put = (x, s) => { const wide = s.name.length*29+70, y = spot(x, lines, taken, w, Math.min(wide, w*.54), wide > w*.54 ? 152 : 112); taken.push(y); return y; };
+  const rows = picks(found.map(([x]) => x), names, area.slug);
+  return `<section class="cart" id="cart" data-area="${area.slug}"><div class="how"><h1><span>장바구니를 캡처해 넣으면</span> <span>${choose('towns', area.name)}에서</span> <span>빌릴 수 있는 것에</span> <span><b>노란 표</b>가 붙습니다</span></h1>
+<p class="lead">AI에게 받은 답을 캡처해도 됩니다.</p>
+<div class="choices">${towns}</div>
+<div class="ways" hidden><label class="go">내 캡처 고르기<input type="file" accept="image/*"></label><button type="button" class="write" aria-expanded="false">글로 붙여 넣기</button></div>
+<form hidden><label>AI에게 받은 답이나 상품 이름<textarea rows="6" placeholder="여기에 붙여 넣으면 바로 찾습니다"></textarea></label><button type="submit">표 붙이기</button></form>
+<div class="result" role="status"><p class="total">${esc(r.head)}</p><p class="told">${esc(r.who ?? '다른 동네를 골라 보세요.')}</p> <button type="button" class="try" data-src="/img/cart.webp" hidden>직접 해 보기</button><button type="button" class="again" hidden>다시 하기</button><button type="button" class="save" hidden>표 붙은 그림 저장하기</button></div></div>
+<div class="view"><figure class="shot"><img src="/img/cart.webp" width="${w}" height="${h}" alt="보기로 만든 장바구니. 튤립 사운드북, 할리갈리, 상어 아일랜드, 텀블링 몽키, 물티슈가 담겨 있습니다" fetchpriority="high">${hits.map(([x, s]) => { const [, y0, , y1] = x.line.box, pad = (y1-y0)*.12, id = (x.key ?? x.name)+x.index;
+    return `<i class="ink" data-id="${id}" style="left:${pct(x.x0-pad*2, w)};top:${pct(y0+pad, h)};width:${pct(x.x1-x.x0+pad*4, w)};height:${pct(y1-y0-pad*2, h)}"></i><a class="slip${s.sure ? '' : ' ask'}" data-id="${id}" style="--y:${pct(put(x, s), h)}" href="${esc(s.href)}"><b>${esc(s.name).replace(/(?<=\S)장난감/, '<wbr>장난감')}</b><small>${esc(s.note)}</small></a>`; }).join('')}</figure><div class="paper" hidden></div></div>
+<div class="found"><ul class="picks">${rows.map(r => `<li><a href="${r.href}"><b>${esc(r.name)}</b></a> <span>${esc(r.told)}</span> <a class="asks" href="${esc(r.ask)}" target="_blank" rel="noopener">「${esc(r.text)}」</a></li>`).join('')}</ul>
+<p class="safe">${source(show.week, 'https://www.genrank.com/ko-kr')} 그림과 글은 이 기기에서만 읽고 어디로도 보내지 않습니다. 그림을 처음 넣을 때 읽는 프로그램 17MB를 한 번 받습니다.</p></div></section>`;
+}
+
 const questionsOf = show => `<ul class="asked two">${show.asked.map(q => `<li><a href="${asking(q)}">${esc(q.text)}</a><small>${out(link(q.slug), `GenRank.com 답 ${q.answers}개`)}</small></li>`).join('')}</ul>`;
 const shelf = (cases, area) => `<ul class="shelf">${cases.map((x, i) => toyCell(x, area, false, i)).join('\n')}</ul>`;
 
 // 첫 장면. 한 질문의 답에서 가장 많은 AI가 추천했고 이 동네에서 빌려주는 하나입니다. 취학 전 아이에게만 빌려주는 동네에서는 초등학생을 물은 답을 내세우지 않습니다.
+const heard = x => x.asked.map(q => ({ x, q, many:new Set(sayers(x, q.key).map(s => s.ai)).size }));
 export function headline(mine, libs) {
-  const all = (mine.some(x => !x.quoted) ? mine.filter(x => !x.quoted) : mine).flatMap(x => x.asked.map(q => ({ x, q, many:new Set(sayers(x, q.key).map(s => s.ai)).size }))).filter(c => c.many);
+  const all = (mine.some(x => !x.quoted) ? mine.filter(x => !x.quoted) : mine).flatMap(heard).filter(c => c.many);
   const fit = libs.some(l => l.kid === 'pre') ? all.filter(c => c.q.key !== 'school') : all;
   return (fit.length ? fit : all).reduce((best, c) => c.many > best.many ? c : best);
 }
@@ -196,16 +228,16 @@ function held(x, area, libs) {
   return libs.filter(l => l.area === area.slug).map(l => [l, x.places.filter(p => p.area === area.slug && p.at === l.at).sort(first)])
     .filter(([, p]) => p.length).sort(([, [a]], [, [b]]) => first(a, b));
 }
-function scene(show, mine, area, libs, towns) {
+function scene(show, mine, area, libs) {
   const same = mine.filter(x => !otherOnly(x, area) && !x.quoted);
   const { x, q, many } = headline(same.length ? same : mine, libs);
   const at = held(x, area, libs);
   const one = sayers(x, q.key)[0].ai, who = many === 1 ? esc(one)+(closed(one) ? '이' : '가') : ais(many)+'이'+(many === 6 ? ' 모두' : '');
   const told = `${obj(x.name)} ${x.quoted ? '말했습니다' : '추천했습니다'}.`, none = q.lends.length ? '' : '빌려 보라는 말은 없었습니다.';
   const available = otherOnly(x, area) ? '에는 다른 판이 있습니다.' : '에서 빌려줍니다.';
-  return `<div class="one scene"><div class="head"><h1 style="--em:${widest(x.name+told, none, area.name+available)}"><span>${who}</span> <span>${choose('kinds', esc(x.name))}${told}</span> ${none && `<span>${none}</span> `}<span>${choose('towns', area.name)}${available}</span></h1>
+  return `<div class="one scene"><div class="head"><h2 style="--em:${widest(x.name+told, none, area.name+available)}"><span>${who}</span> <span>${choose('kinds', esc(x.name))}${told}</span> ${none && `<span>${none}</span> `}<span>${choose('towns', area.name)}${available}</span></h2>
 <p class="lead">AI가 추천한 장난감을 동네 장난감도서관에서 찾아 드립니다.</p>
-<div class="choices">${pick('kinds', '장난감', show.cases.map(c => [address(c, area), esc(c.name), c === x, here(c, area) ? `${area.name}에 있는 것` : '없는 것']))}${towns}</div>
+<div class="choices">${pick('kinds', '장난감', show.cases.map(c => [address(c, area), esc(c.name), c === x, here(c, area) ? `${area.name}에 있는 것` : '없는 것']))}</div>
 <p class="cite"><a href="${asking(q)}">「${esc(q.text)}」</a>의 답 <span class="keep">${source(q.week, link(q.slug))}</span></p></div>
 ${niche(x, card(...at[0], at.length, address(x, area)), q.key)}</div>`;
 }
@@ -218,9 +250,7 @@ function townPage(site, show, area, path) {
   const kid = a => ({ pre:'취학 전 아이가 있는 집', school:'초등학생이 있는 집도' })[show.libraries.find(l => l.area === a.slug).kid] ?? '조건은 전화로 확인';
   const towns = pick('towns', '동네', [...areas.map(a => [`/${a.slug}/`, a.name, a === area, kid(a)]), other]);
   const current = mine.filter(x => !x.old), old = show.cases.filter(x => x.old).length;
-  const body = `${current.length ? scene(show, current, area, libs, towns) : !show.cases.length || old ? `<h1>이번 주 답에서 ${choose('towns', area.name)} 목록에 있는 장난감을 찾지 못했습니다.</h1>
-<div class="choices">${towns}</div>` : `<h1 style="--em:${widest(area.name+'에서는 찾지 못했습니다')}"><span>AI가 말한 장난감 ${show.cases.length}가지를</span> <span>${choose('towns', area.name)}에서는 찾지 못했습니다</span></h1>
-<div class="choices">${towns}</div><p class="lead">다른 동네를 골라 보세요.</p>`}${path === '/' ? board(show) : ''}
+  const body = `${cart(show, area, towns)}${current.length ? scene(show, current, area, libs) : `<section class="none"><h2>${!show.cases.length || old ? `이번 주 답에서 ${choose('towns', area.name)} 목록에 있는 장난감을 찾지 못했습니다.` : `<span>AI가 말한 장난감 ${show.cases.length}가지를</span> <span>${choose('towns', area.name)}에서는 찾지 못했습니다</span>`}</h2></section>`}${path === '/' ? board(show) : ''}
 ${show.cases.length ? `<h2 class="all"><span class="keep">AI가 말한 장난감 ${show.cases.length}가지 중</span> <span class="keep"><b>${mine.length}가지</b>가 ${area.name}에 있습니다</span></h2>
 ` : ''}${room([...mine, ...rest], show.at, area)}${mine.length ? `
 <p class="lead from">불이 켜진 것은 ${libs.map(l => esc(l.name)).join(', ')} 목록에 있습니다. 누가 빌려 갔을 수 있으니 장난감을 눌러 지금 빌릴 수 있는지 확인하세요.</p>` : ''}
@@ -231,8 +261,8 @@ ${path === '/' ? '' : board(show)}
 ${answersWall(show.fact)}
 <p>${longDay(show.fact.week)}, GenRank의 제품 질문 ${show.fact.of.toLocaleString('ko-KR')}개 가운데 앞의 ${show.fact.questions}개에 여섯 AI가 한 답입니다. <span class="keep"><i class="chip"></i> 노란 표가</span> 빌려 보라는 답이고, 아기침대와 골프채, 스키 장비를 물었을 때 주로 나왔습니다. <span class="keep"><i class="chip toy"></i> 초록 표는</span> 장난감을 물은 답 ${show.fact.toys.length}개인데, 빌려 보라는 말이 하나도 없었습니다.</p>
 <p><a href="/ask/all/">물은 말 ${show.fact.questions}가지와 그 답 ${show.fact.said.length}개 읽어 보기</a> <span class="keep">${source(show.fact.week, 'https://www.genrank.com/ko-kr')}</span></p></section>`;
-  return page(site, { path, title:path === '/' ? '사기 전에 빌리기 | AI가 추천한 장난감을 동네 장난감도서관에서' : `${area.name}에서 빌릴 수 있는 AI 추천 장난감 ${mine.length}가지 | 사기 전에 빌리기`,
-    desc:path === '/' ? `AI가 추천한 보드게임과 사운드북 ${show.cases.length}가지를 동네 장난감도서관 목록에서 찾아 빌리는 조건과 전화번호를 알려 줍니다.` :
+  return page(site, { path, title:path === '/' ? '사기 전에 빌리기 | 장바구니를 캡처하면 빌릴 수 있는 장난감을 찾아 줍니다' : `${area.name}에서 빌릴 수 있는 AI 추천 장난감 ${mine.length}가지 | 사기 전에 빌리기`,
+    desc:path === '/' ? `장바구니를 캡처해 넣으면 동네 장난감도서관에서 빌릴 수 있는 것에 노란 표를 붙여 줍니다. AI가 추천한 보드게임과 사운드북 ${show.cases.length}가지는 미리 찾아 두었습니다.` :
       `AI가 추천한 보드게임과 사운드북 가운데 ${area.name} 장난감도서관 목록에 있는 ${mine.length}가지와 빌리는 조건, 전화번호입니다.`,
     header:opening(show), footer:footer(site, show, [...show.totals, ...show.looked].filter(t => t.area === area.slug)), body, week:show.week, question:show.asked[1].text,
     share:{ item:'AI가 추천한 장난감', ...(path === '/' ? { town:'동네 장난감도서관', count:show.cases.length } : { town:area.name, count:mine.length }), kind:'가지' } });

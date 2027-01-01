@@ -7,7 +7,7 @@ import { readLoans } from './loans.mjs';
 import { questions, borrowQuestions, borrowCases, unsign } from './borrow.mjs';
 import { borrowPages } from './borrow-page.mjs';
 import { readToyLists, toyAnswers, toyCases, toyQuestions } from './toys.mjs';
-import { toyPages } from './toy-pages.mjs';
+import { tableOf, toyPages } from './toy-pages.mjs';
 import { esc } from './html.mjs';
 import { drawCards } from './og.mjs';
 import { webFonts } from './fonts.mjs';
@@ -86,7 +86,7 @@ export async function build({ source, out = join(ROOT,'dist'), data = join(ROOT,
     film:await readJson(join(data,'film/film.json')) };
   for (const { key, area, line } of toys.left) log(`쓰지 않은 목록 줄: ${key} ${area} ${line}`);
   const site = { url:url.replace(/\/$/, ''), test:show.test, cards:new Map(),
-    csp:"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'" };
+    csp:"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'self'" };
   const base = new URL(url).pathname.replace(/\/$/, '');
   const files = new Output();
   const put = (path, body) => {
@@ -96,7 +96,8 @@ export async function build({ source, out = join(ROOT,'dist'), data = join(ROOT,
   const text = name => readFile(join(ROOT,'site',name),'utf8');
   // 공구 스크립트의 5,000바이트 한도를 지키도록 들여쓰기와 한 줄짜리 주석만 뺍니다.
   const style = await text('look.css'), script = (await text('look.js')).replace(/^[ \t]*(?:\/\/.*)?/gm, '');
-  const toyStyle = await text('toy.css'), toyScript = await text('toy.js');
+  const toyStyle = await text('toy.css'), toyScript = await text('toy.js'), cartScript = await text('cart.js'), matchScript = await text('match.js'), reader = await text('read/reader.js');
+  const names = JSON.stringify(tableOf(toys));
   const render = add => {
     toyPages(site, toys, (path, html) => add(path.endsWith('/') ? path+'index.html' : path, html));
     borrowPages(site, cases, (path, html) => add(path+'index.html', html));
@@ -107,6 +108,7 @@ export async function build({ source, out = join(ROOT,'dist'), data = join(ROOT,
     render((_, html) => texts.push(unsign(html.slice(html.indexOf('<body')).replace(/<[^>]+>/g,' '))));
     // 거리와 위치 상태는 단추를 누른 뒤에만 생깁니다.
     texts.push('0123456789.km', ...Array.from(script.matchAll(/textContent = '([^']+)'/g), m => m[1]));
+    for (const code of [cartScript, matchScript]) texts.push(...Array.from(code.matchAll(/['`]([^'`\n]*[가-힣][^'`\n]*)['`]/g), m => m[1]));
     try {
       const fonts = await webFonts(texts, {dir:join(data,'fonts')});
       for (const [name, bytes] of fonts.files) put('/fonts/'+name, bytes);
@@ -116,20 +118,23 @@ export async function build({ source, out = join(ROOT,'dist'), data = join(ROOT,
       log('시스템 글꼴을 씁니다. '+e.message);
     }
   }
-  site.version = createHash('sha256').update(face + style + script + toyStyle + toyScript).digest('hex').slice(0,8);
+  site.version = createHash('sha256').update(face + style + script + toyStyle + toyScript + cartScript + matchScript + reader + names).digest('hex').slice(0,8);
   put('/borrow.css', face+style);
   put('/js/borrow.js', script);
   put('/toy.css', face+toyStyle);
   put('/js/toy.js', toyScript);
-  for (const entry of await readdir(join(ROOT,'site/img'), {recursive:true, withFileTypes:true})) {
+  put('/js/cart.js', cartScript);
+  put('/js/match.js', matchScript);
+  put('/names.json', names);
+  for (const dir of ['img', 'read']) for (const entry of await readdir(join(ROOT,'site',dir), {recursive:true, withFileTypes:true})) {
     if (!entry.isFile()) continue;
     const file = join(entry.parentPath ?? entry.path, entry.name);
-    put('/img/'+relative(join(ROOT,'site/img'), file).replaceAll('\\','/'), await readFile(file));
+    put(`/${dir}/`+relative(join(ROOT,'site',dir), file).replaceAll('\\','/'), await readFile(file));
   }
   if (toys.film) for (const name of ['borrow.mp4','first.webp']) put('/film/'+name, await readFile(join(data,'film',name)));
   put('/icon.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#15231c"/><path d="M4 11L9 6H28V26H9L4 21Z" fill="#ffd84a"/></svg>');
   render((path, html) => {
-    put(path, base ? html.replace(/(\s(?:href|src|poster)=")\/(?!\/)/g, (_,attr) => attr+base+'/') : html);
+    put(path, base ? html.replace(/(\s(?:href|src|poster|data-src)=")\/(?!\/)/g, (_,attr) => attr+base+'/') : html);
   });
   const art = await drawCards(site, data, localCards, put, log, cards);
   put('/robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${site.url}/sitemap.xml\n`);

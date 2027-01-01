@@ -35,13 +35,13 @@ function picker(script, hash = '') {
   }
   const document = {
     getElementById:id => ({kinds,areas:towns,choices:{}})[id],
-    querySelectorAll:key => key === 'h1 .pick' ? anchors : [],
+    querySelectorAll:key => key === '.pick' ? anchors : [],
     querySelector:key => key === 'header a' ? {href:home} : key.startsWith('select') ? fields.towns :
       key.startsWith('h1 a') ? anchors[key.includes('kinds') ? 0 : 1] : ({'#towns':towns,'#kinds':kinds})[key],
     createElement
   };
   runInNewContext(script, {document, location, localStorage:storedAPI(stored),
-    addEventListener:(k,f) => {events[k]=f;},
+    addEventListener:(k,f) => {events[k]=f;}, dispatchEvent:() => true, CustomEvent:class {},
     Option:class { constructor(text,value,defaultSelected,selected){Object.assign(this,{text,value,defaultSelected,selected});} }
   });
   return {visits,fields,stored,move(hash) {location.hash=hash;location.href=home+'louie/'+hash;events.hashchange?.();}};

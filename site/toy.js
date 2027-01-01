@@ -1,5 +1,5 @@
 // 제목 속 두 낱말을 고르기로 바꿉니다. 스크립트가 없으면 아래 링크 목록이 그대로 남습니다.
-for (const a of document.querySelectorAll('h1 .pick')) {
+for (const a of document.querySelectorAll('.pick')) {
   const nav = document.querySelector(a.getAttribute('href')), select = document.createElement('select');
   select.setAttribute('aria-label', nav.getAttribute('aria-label') + ' 고르기');
   for (const link of nav.children) {
@@ -15,6 +15,8 @@ for (const a of document.querySelectorAll('h1 .pick')) {
   // field-sizing이 없는 브라우저에서도 고른 낱말만큼만 넓어지게 합니다.
   const fit = () => select.style.setProperty('--letters', [...select.selectedOptions[0].text].reduce((n, c) => n + (c === ' ' ? .28 : 1), 0));
   let browsing = false, current = select.selectedIndex;
+  // 캡처를 넣은 뒤에 동네를 바꾸면 쪽을 옮기지 않고 cart.js가 표만 다시 붙입니다.
+  const go = () => { if (dispatchEvent(new CustomEvent('go', { detail:select, cancelable:true }))) location.assign(select.value); else current = select.selectedIndex; };
   const sync = () => {
     const index = [...select.options].findIndex(o => o.value === location.href);
     select.selectedIndex = current = index < 0 ? [...select.options].findIndex(o => o.defaultSelected) : index;
@@ -30,12 +32,12 @@ for (const a of document.querySelectorAll('h1 .pick')) {
     // 목록을 펼치고 고르는 브라우저에서는 엔터 뒤에 change가 옵니다. 그래서 엔터를 막지 않고, 이미 바뀌어 있을 때만 바로 엽니다.
     if (browsing && e.key === 'Enter') {
       browsing = false;
-      if (select.selectedIndex !== current) location.assign(select.value);
+      if (select.selectedIndex !== current) go();
     }
   });
   select.addEventListener('blur', cancel);
   select.addEventListener('pointerdown', () => { browsing = false; });
-  select.addEventListener('change', () => { fit(); if (!browsing) location.assign(select.value); });
+  select.addEventListener('change', () => { fit(); if (!browsing) go(); });
   a.replaceWith(select);
   nav.hidden = true;
 }

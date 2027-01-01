@@ -1,7 +1,7 @@
 {
   "name": "borrow-first",
   "version": "1.0.0",
-  "description": "AI가 추천한 물건을 동네에서 빌려주는 곳과 요금, 전화번호를 찾습니다.",
+  "description": "장바구니를 캡처해 넣으면 동네 장난감도서관에서 빌릴 수 있는 것에 노란 표를 붙입니다.",
   "type": "module",
   "homepage": "https://replay121678.github.io/makers",
   "license": "MIT",

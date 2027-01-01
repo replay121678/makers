@@ -36,7 +36,8 @@ ${week ? `<meta property="og:type" content="website"><meta property="og:site_nam
 <meta property="og:image" content="${esc(image)}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(meta).replaceAll('<','\\u003c')}</script>
-<script type="module" src="/js/${skin}.js?${site.version}"></script>` : ''}
+<script type="module" src="/js/${skin}.js?${site.version}"></script>${body.includes('class="cart"') ? `
+<script type="module" src="/js/cart.js?${site.version}"></script>` : ''}` : ''}
 </head>
 <body class="${skin}">
 ${header}

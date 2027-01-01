@@ -1,0 +1,10 @@
+ort.wasm.min.mjs, ort-wasm-simd-threaded.mjs, ort.wasm.gz
+  ONNX Runtime Web 1.31.1, Copyright (c) Microsoft Corporation, MIT License
+  https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+
+find.onnx.gz (PP-OCRv5_mobile_det), read.onnx.gz and the letters in read.json (korean_PP-OCRv5_mobile_rec)
+  PaddleOCR, Copyright (c) PaddlePaddle Authors, Apache License 2.0
+  https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx
+  https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx
+  https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE
+  Changes: packed with gzip, nothing else.

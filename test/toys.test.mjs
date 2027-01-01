@@ -182,7 +182,7 @@ test('동네에 없는 물건을 고르면 못 찾았다고 말하고 같은 질
 test('추천이 하나도 없는 동네도 쪽이 남고, 없는 물건을 있다고 하지 않습니다', () => {
   const pages = draw(toyCases([week('2027-01-03', ['달무티'], ['없는 책'])], lists));
   assert.equal([...pages.keys()].filter(p => areas.some(a => p === `/${a.slug}/`)).length, areas.length);
-  assert.match(pages.get('/seoul-guro/'), /서울 구로구<\/a>에서는 찾지 못했습니다<\/span><\/h1>/);
+  assert.match(pages.get('/seoul-guro/'), /서울 구로구<\/a>에서는 찾지 못했습니다<\/span><\/h2>/);
   assert.match(pages.get('/seoul-guro/'), /<b>0가지<\/b>가 서울 구로구에 있습니다/);
   assert.doesNotMatch(pages.get('/seoul-guro/'), /class="on|class="card"/);
 });

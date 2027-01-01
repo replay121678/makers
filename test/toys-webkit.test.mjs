@@ -40,7 +40,7 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   const base = 'http://127.0.0.1:'+server.address().port+'/sub', b = await pipeWebKit(1), run = b.evaluate;
   t.after(() => b.close());
   const open = (path, width = 390, noJS = false) => b.open(base+path,{width,height:width === 390 ? 844 : 800,noJS,
-    ready:"document.readyState==='complete' && !!document.querySelector('h1')"+(noJS ? '' : " && !document.querySelector('h1 .pick')")});
+    ready:"document.readyState==='complete' && !!document.querySelector('h1')"+(noJS ? '' : " && !document.querySelector('.pick')")});
   const tool = new RegExp('^/(tools|'+Object.keys(questions).join('|')+')/');
   const pages = [...files.keys()].filter(p => p.endsWith('/index.html') && !tool.test(p)).map(p => p.slice(0,-10));
   assert.equal(pages.length, 97);
@@ -64,10 +64,10 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   // 첫 화면에서 바로 빌릴 수 있는 물건이 보입니다.
   for (const width of [390,1280]) for (const a of areas) {
     await open(`/${a.slug}/`, width);
-    const [tags, broken] = await run(`[[...document.querySelectorAll('.card')].filter(e=>{const r=e.getBoundingClientRect();return r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth}).length,
+    const [tags, broken] = await run(`[[...document.querySelectorAll('.slip')].filter(e=>{const r=e.getBoundingClientRect();return r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth}).length,
       [...document.querySelectorAll('figure img,.shelf img')].filter(i=>i.getBoundingClientRect().top<innerHeight && !i.naturalWidth).length]`);
-    const have = /<li class="on/.test(files.get(`/${a.slug}/index.html`));
-    assert.equal(tags, have ? 1 : 0, a.name+' '+width+' 첫 화면에 빌리는 곳으로 가는 표가 온전히 보여야 합니다');
+    const have = /class="slip"/.test(files.get(`/${a.slug}/index.html`));
+    assert.equal(tags > 0, have, a.name+' '+width+' 첫 화면에 빌리는 곳으로 가는 표가 온전히 보여야 합니다');
     assert.equal(broken, 0, a.name);
   }
   const change = async (label, value, dest) => {
@@ -132,8 +132,8 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   assert.deepEqual(await run("[...document.querySelectorAll('select[aria-label^=\"동네\"] optgroup')].map(g=>g.label)"), ['빌려주는 곳','목록에 없는 곳','목록이 없는 곳']);
   await open('/jinan/');
   await run("location.assign(document.querySelector('header a').href),true");
-  for (let i = 0; i < 100 && !await run("location.pathname==='/sub/jinan/' && document.readyState==='complete' && !document.querySelector('h1 .pick')").catch(() => false); i++) await wait(50);
-  assert.deepEqual(await run("[location.pathname,...[...document.querySelectorAll('select[aria-label^=\"동네\"] optgroup')].map(g=>g.label)]"), ['/sub/jinan/','취학 전 아이가 있는 집','초등학생이 있는 집도','목록이 없는 곳']);
+  for (let i = 0; i < 100 && !await run("location.pathname==='/sub/jinan/' && document.readyState==='complete' && !document.querySelector('.pick')").catch(() => false); i++) await wait(50);
+  assert.deepEqual(await run("[location.pathname,...[...document.querySelectorAll('.cart select optgroup')].map(g=>g.label)]"), ['/sub/jinan/','취학 전 아이가 있는 집','초등학생이 있는 집도','목록이 없는 곳']);
   await run("localStorage.clear(),true");
   const missing = "[...document.querySelectorAll('.miss')].filter(e=>e.offsetHeight).map(e=>e.id)";
   await open('/');
