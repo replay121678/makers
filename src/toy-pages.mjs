@@ -37,7 +37,7 @@ const opening = show => `${header}
 
 function footer(site, show, lists, asked = show.asked, week = show.week) {
   return `<footer id="src"><p>목록에 있어도 누가 빌려 갔을 수 있습니다. 가기 전에 꼭 확인하세요. 물건 그림은 실제 제품과 다릅니다. AI로 제작된 콘텐츠입니다.</p>
-<div>${source(week, 'https://www.genrank.com/ko-kr')}${site.test ? ' · 시험 자료' : ''}</div>
+<div>${source(week, 'https://www.genrank.com/ko-kr')}${site.test ? ' · 시험 자료' : ''}${show.film ? ' <a href="/film/">1분 영상으로 보기</a>' : ''}</div>
 <div>물은 말 ${asked.map(q => out(link(q.slug), q.text)).join(' ')}</div>
 ${[['공공데이터포털', lists.filter(l => l.src)], ['누리집에서 찾음', lists.filter(l => l.page)]].filter(([, l]) => l.length).map(([from, l]) =>
     `<div>${from} ${l.map(l => out(l.page ?? `https://www.data.go.kr/data/${l.src}/fileData.do`, `${l.label ?? areas.find(a => a.slug === l.area).name}${l.date ? ' '+l.date : ''}`)).join(' ')}</div>`).join('\n')}</footer>`;
@@ -376,6 +376,18 @@ function elsePage(site, show) {
     share:{ item:'AI가 추천한 장난감', town:'그 밖의 동네', count:places.length, districts:groups.length, kind:'곳' } });
 }
 
+// 써 보는 모습을 찍은 영상 한 편입니다. 영상은 그 주의 답으로 찍은 것이라 찍은 주를 따로 적습니다.
+function filmPage(site, show) {
+  const { week, scenes } = show.film;
+  const body = `<h1><span>1분 영상으로 보기</span></h1>
+<p class="lead">${longDay(week)}의 답으로 찍었습니다. 그 뒤의 화면에는 새로 추천된 장난감이 나올 수 있습니다. <span class="keep">${source(week, 'https://www.genrank.com/ko-kr')}</span></p>
+<video class="film" src="/film/borrow.mp4" poster="/film/first.webp" width="1920" height="1080" controls playsinline preload="metadata"></video>
+<section><h2>나오는 차례</h2><ul class="asked">${scenes.map(([at, text, to]) => `<li><a href="${esc(to)}">${esc(text)}</a><small>${esc(at)}</small></li>`).join('')}</ul></section>`;
+  return page(site, { path:'/film/', title:'1분 영상으로 보기 | 사기 전에 빌리기', desc:'AI가 추천한 장난감을 동네 장난감도서관에서 찾아 대여 상태를 보고 달력에 넣을 때까지를 1분 영상으로 보여 드립니다.',
+    header:opening(show), footer:footer(site, show, show.totals), body, week:show.week, question:show.asked[0].text,
+    share:{ item:'AI가 추천한 장난감', town:'동네 장난감도서관', count:show.cases.length, kind:'가지' } });
+}
+
 // 없는 주소로 와도 동네를 고르면 선반으로 갑니다.
 const lostPage = site => page(site, { path:'/404.html', title:'없는 화면 | 사기 전에 빌리기', desc:'동네를 고르면 빌릴 수 있는 장난감이 나옵니다.', header,
   body:`<h1>없는 화면입니다</h1><p class="lead">동네를 고르면 AI가 추천한 장난감 가운데 그곳에서 빌릴 수 있는 것이 나옵니다.</p>
@@ -395,4 +407,5 @@ export function toyPages(site, show, add) {
   add('/ask/all/', allPage(site, show));
   add('/else/', elsePage(site, show));
   add('/how/', howPage(site, show));
+  if (show.film) add('/film/', filmPage(site, show));
 }

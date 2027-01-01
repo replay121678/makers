@@ -331,3 +331,12 @@ test('찾은 방법의 첫 문단에 출처가 있고, 진열장의 한 줄에 �
   assert.match(html.match(/<p class="lead">.*?<\/p>/s)[0], /출처: GenRank\.com<\/a>/);
   assert.match(html, /<ul class="names same" style="--c:[1-9]\d?">/);
 });
+
+test('영상이 있을 때만 영상 쪽을 만들고 찍은 주를 따로 적습니다', () => {
+  const show = cases(answers({school:[reply('도블')]}));
+  assert.equal(draw(show)('/film/'), undefined);
+  assert.doesNotMatch(draw(show)('/'), /\/film\//);
+  const page = draw({...show, film:{week:past, scenes:[['0초', '질문 <하나>', '/ask/school/']]}});
+  assert.match(page('/'), /<a href="\/film\/">1분 영상으로 보기<\/a>/);
+  assert.match(main(page('/film/')), /2026년 12월 27일의 답으로 찍었습니다.*<video class="film" src="\/film\/borrow\.mp4" poster="\/film\/first\.webp"[^>]* controls.*<a href="\/ask\/school\/">질문 &lt;하나&gt;<\/a><small>0초<\/small>/s);
+});

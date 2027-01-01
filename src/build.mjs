@@ -81,7 +81,9 @@ export async function build({ source, out = join(ROOT,'dist'), data = join(ROOT,
   if (cases.length !== Object.keys(questions).length) throw Error('여덟 물건의 자료가 미완성입니다');
   const json = async name => JSON.parse(await readFile(join(ROOT,'loans',name),'utf8'));
   const toys = { week:show.week, ...toyCases(show.toys, await readToyLists()),
-    libraries:await json('libraries.json'), fact:await json('fact.json'), near:await json('near.json') };
+    libraries:await json('libraries.json'), fact:await json('fact.json'), near:await json('near.json'),
+    // 시연 영상은 저장소에 넣지 않고 data/film에 둡니다. 없으면 영상 쪽과 그리로 가는 링크도 만들지 않습니다.
+    film:await readJson(join(data,'film/film.json')) };
   for (const { key, area, line } of toys.left) log(`쓰지 않은 목록 줄: ${key} ${area} ${line}`);
   const site = { url:url.replace(/\/$/, ''), test:show.test, cards:new Map(),
     csp:"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'" };
@@ -124,9 +126,10 @@ export async function build({ source, out = join(ROOT,'dist'), data = join(ROOT,
     const file = join(entry.parentPath ?? entry.path, entry.name);
     put('/img/'+relative(join(ROOT,'site/img'), file).replaceAll('\\','/'), await readFile(file));
   }
+  if (toys.film) for (const name of ['borrow.mp4','first.webp']) put('/film/'+name, await readFile(join(data,'film',name)));
   put('/icon.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#15231c"/><path d="M4 11L9 6H28V26H9L4 21Z" fill="#ffd84a"/></svg>');
   render((path, html) => {
-    put(path, base ? html.replace(/(\s(?:href|src)=")\/(?!\/)/g, (_,attr) => attr+base+'/') : html);
+    put(path, base ? html.replace(/(\s(?:href|src|poster)=")\/(?!\/)/g, (_,attr) => attr+base+'/') : html);
   });
   const art = await drawCards(site, data, localCards, put, log, cards);
   put('/robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${site.url}/sitemap.xml\n`);
