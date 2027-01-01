@@ -158,6 +158,29 @@ function answersWall({ answers, said, toys }) {
 <rect width="960" height="${answers/48*16}" fill="url(#answer)"/>${toys.map(i => `<path class="toy" transform="${at(i)}" d="${tag}"/>`).join('')}${said.map(s => `<path class="yes" transform="${at(s.at)}" d="${tag}"/>`).join('')}</svg>`;
 }
 
+// 반장 선거의 표를 세듯, 다섯 번마다 바를 정 자 하나를 칠판에 적습니다. 그림은 한 획부터 다섯 획까지이고 손이 조금씩 다른 네 벌입니다.
+export const tally = n => `<span class="tally" aria-hidden="true">${Array.from({ length:Math.ceil(n/5) }, (_, i) => {
+  const strokes = Math.min(5, n - i*5);
+  return `<i class="v${(i*7 + (i >> 2) + n)%4}${strokes < 5 ? ' s'+strokes : ''}"></i>`;
+}).join('')}</span>`;
+// 대여 횟수를 공개한 동네에서, AI가 추천한 장난감을 몇 번이나 돌려 썼는지 셉니다. 횟수는 목록에 적힌 것을 더한 값입니다.
+export function turns(cases) {
+  const rows = cases.filter(x => !x.old).map(x => ({ x, at:x.places.filter(p => p.loans > 0) })).filter(r => r.at.length)
+    .map(({ x, at }) => ({ x, area:at[0].area, lent:at.reduce((n, p) => n + p.lent, 0), loans:at.reduce((n, p) => n + p.loans, 0), edition:at.every(p => p.how === 'edition'), price:at.length === 1 ? at[0].price : '' }))
+    .sort((a, b) => b.loans - a.loans);
+  return { rows, lent:rows.reduce((n, r) => n + r.lent, 0), loans:rows.reduce((n, r) => n + r.loans, 0) };
+}
+function board(show) {
+  const { rows, lent, loans } = turns(show.cases);
+  if (rows.length < 2) return '';
+  // 대여 횟수는 이름 목록과 따로 나온 목록에 있으므로 그 목록의 번호와 날짜를 적습니다.
+  const area = areas.find(a => a.slug === rows[0].area), count = n => n.toLocaleString('ko-KR'), list = show.totals.find(t => t.loans);
+  return `<section class="turns"><h2><span class="keep">${area.name}에서는 장난감 ${lent}개를</span> <span class="keep"><b>${count(loans)}번</b> 빌려 갔습니다</span></h2>
+<p class="lead">AI가 말한 장난감 가운데 ${esc(show.libraries.find(l => l.area === area.slug).name)}에 있는 것입니다. 바를 정 자 하나가 다섯 번입니다.</p>
+<ul>${rows.map(r => `<li><a href="${address(r.x, area)}">${picture(r.x, 'loading="lazy"')}<b>${esc(r.x.name)}</b><small>${r.lent}개${r.price ? `, 하나에 ${r.price}` : ''}${r.edition ? ', 다른 판' : ''}</small></a>${tally(r.loans)}<strong>${count(r.loans)}번</strong></li>`).join('\n')}</ul>
+<p class="lead">${longDay(list.date)}에 나온 ${out(`https://www.data.go.kr/data/${list.src}/fileData.do`, '공공데이터포털의 목록')}에 적힌 대여 횟수를 더했습니다. 언제부터 센 것인지는 목록에 없습니다. <span class="keep">${source(show.week, link(rows[0].x.asked[0].slug))}</span></p></section>`;
+}
+
 const questionsOf = show => `<ul class="asked two">${show.asked.map(q => `<li><a href="${asking(q)}">${esc(q.text)}</a><small>${out(link(q.slug), `GenRank.com 답 ${q.answers}개`)}</small></li>`).join('')}</ul>`;
 const shelf = (cases, area) => `<ul class="shelf">${cases.map((x, i) => toyCell(x, area, false, i)).join('\n')}</ul>`;
 
@@ -197,11 +220,12 @@ function townPage(site, show, area, path) {
   const current = mine.filter(x => !x.old), old = show.cases.filter(x => x.old).length;
   const body = `${current.length ? scene(show, current, area, libs, towns) : !show.cases.length || old ? `<h1>이번 주 답에서 ${choose('towns', area.name)} 목록에 있는 장난감을 찾지 못했습니다.</h1>
 <div class="choices">${towns}</div>` : `<h1 style="--em:${widest(area.name+'에서는 찾지 못했습니다')}"><span>AI가 말한 장난감 ${show.cases.length}가지를</span> <span>${choose('towns', area.name)}에서는 찾지 못했습니다</span></h1>
-<div class="choices">${towns}</div><p class="lead">다른 동네를 골라 보세요.</p>`}
+<div class="choices">${towns}</div><p class="lead">다른 동네를 골라 보세요.</p>`}${path === '/' ? board(show) : ''}
 ${show.cases.length ? `<h2 class="all"><span class="keep">AI가 말한 장난감 ${show.cases.length}가지 중</span> <span class="keep"><b>${mine.length}가지</b>가 ${area.name}에 있습니다</span></h2>
 ` : ''}${room([...mine, ...rest], show.at, area)}${mine.length ? `
 <p class="lead from">불이 켜진 것은 ${libs.map(l => esc(l.name)).join(', ')} 목록에 있습니다. 누가 빌려 갔을 수 있으니 장난감을 눌러 지금 빌릴 수 있는지 확인하세요.</p>` : ''}
 <p class="lead from">${old ? `선반에는 지난 답에서 가져온 장난감 ${old}가지도 있습니다. ` : show.cases.length ? `${longDay(show.week)}에 AI가 말한 이름 가운데 ${where(show)}의 목록에 있던 ${show.cases.length}가지를 선반에 놓았습니다. ` : ''}일요일마다 새 답으로 다시 찾습니다.${fresh.length ? ` 이번 주에 새로 추천된 것은 ${fresh.map(x => `<a href="${address(x, area)}">${esc(x.name)}</a>`).join(', ')}입니다.` : ''}</p>
+${path === '/' ? '' : board(show)}
 <section class="four"><h2>AI에게 물은 말</h2>${questionsOf(show)}</section>
 <section class="fact"><h2>빌려 보라는 답은 ${show.fact.answers.toLocaleString('ko-KR')}개 가운데 ${show.fact.said.length}개였습니다</h2>
 ${answersWall(show.fact)}
@@ -241,7 +265,7 @@ function ticket(x, area, lib, places) {
   return `<article class="ticket"><i class="hole"></i><p class="where">${area.name}</p><h2>${esc(lib.name)}</h2>
 <dl>${row('목록의 이름', lines + (edition ? '<em>AI가 말한 것과 판이 다를 수 있습니다</em>' : ''))}
 ${row('가진 수', many > 1 ? `목록에 ${many}개` : '')}
-${lent.length ? row('빌려 간 횟수', `${loans.toLocaleString('ko-KR')}번${places.length === 1 && lent[0].price ? `, 용산구가 산 값은 하나에 ${lent[0].price}` : ''}`) : ''}
+${lent.length ? row('빌려 간 횟수', `${loans.toLocaleString('ko-KR')}번${places.length === 1 && lent[0].price ? `, 용산구가 산 값은 하나에 ${lent[0].price}` : ''}${loans ? tally(loans) : ''}`) : ''}
 ${row('빌리는 사람', esc(lib.who))}${row('내는 돈', esc(lib.fee))}${row(/개/.test(lib.limit) ? '한 번에' : '빌리는 동안', esc(lib.limit))}${row('여는 시간', esc(lib.time))}${row('주소', lib.addr ? out('https://map.naver.com/p/search/'+encodeURIComponent(lib.addr), lib.addr) : '')}
 ${row('받는 곳', lib.get ? out(lib.getAt, lib.get) : '')}${places.some(p => p.post) ? row('택배', '받을 수 있다고 목록에 적혀 있습니다') : ''}</dl>
 ${call}

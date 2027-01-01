@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { loadFixture, plan } from '../src/build.mjs';
 import { toyAnswers, toyCases, toyQuestions, readToyLists, toys, sameName } from '../src/toys.mjs';
-import { piece, toyPages } from '../src/toy-pages.mjs';
+import { csvRows } from '../src/loans.mjs';
+import { piece, tally, toyPages, turns } from '../src/toy-pages.mjs';
 import { borrowPages } from '../src/borrow-page.mjs';
 import { borrowCases, borrowQuestions, saidAbout } from '../src/borrow.mjs';
 import { readLoans } from '../src/loans.mjs';
@@ -339,4 +340,26 @@ test('영상이 있을 때만 영상 쪽을 만들고 찍은 주를 따로 적�
   const page = draw({...show, film:{week:past, scenes:[['0초', '질문 <하나>', '/ask/school/']]}});
   assert.match(page('/'), /<a href="\/film\/">1분 영상으로 보기<\/a>/);
   assert.match(main(page('/film/')), /2026년 12월 27일의 답으로 찍었습니다.*<video class="film" src="\/film\/borrow\.mp4" poster="\/film\/first\.webp"[^>]* controls.*<a href="\/ask\/school\/">질문 &lt;하나&gt;<\/a><small>0초<\/small>/s);
+});
+
+test('대여 횟수는 다섯 번마다 바를 정 자 하나로 적고 남은 획까지 맞습니다', () => {
+  for (const [n, whole, rest] of [[1, 0, 1], [5, 1, 0], [57, 11, 2], [230, 46, 0]]) {
+    const html = tally(n), marks = html.match(/<i class="v[0-3]( s\d)?"><\/i>/g);
+    assert.equal(marks.filter(m => !/ s\d/.test(m)).length, whole);
+    assert.deepEqual(marks.filter(m => / s\d/.test(m)).map(m => +/ s(\d)/.exec(m)[1]), rest ? [rest] : []);
+  }
+});
+
+test('돌려 쓴 횟수는 용산구 목록의 줄을 그대로 더한 값이고, 그 목록의 날짜를 적습니다', async () => {
+  const show = cases(answers({school:[reply('루핑루이'), reply('치킨차차', gemini)], five:[reply('징고')]})), { rows, lent, loans } = turns(show.cases);
+  const raw = csvRows(await readFile('loans/toys/15138611.csv', 'utf8'));
+  const sum = name => raw.filter(r => r.상품명.replace(/\s/g,'') === name && Number(r.대여횟수) > 0).map(r => Number(r.대여횟수));
+  const want = { 루핑루이:sum('루핑루이'), 치킨차차:sum('치킨차차딜럭스'), 징고:sum('보드게임징고') };
+  assert.deepEqual(Object.fromEntries(rows.map(r => [r.x.name, [r.lent, r.loans]])), Object.fromEntries(Object.entries(want).map(([k, l]) => [k, [l.length, l.reduce((a, b) => a + b, 0)]])));
+  assert.equal(loans, Object.values(want).flat().reduce((a, b) => a + b, 0));
+  const html = main(draw(show)('/'));
+  assert.ok(html.includes(`장난감 ${lent}개를</span> <span class="keep"><b>${loans}번</b> 빌려 갔습니다`));
+  assert.match(html, /2025년 12월 23일에 나온 <a[^>]*data\/15138611\//);
+  // 횟수를 공개한 동네의 장난감이 답에 없으면 이 자리를 비웁니다.
+  assert.doesNotMatch(main(draw(cases(answers({school:[reply('도블')]})))('/')), /빌려 갔습니다/);
 });

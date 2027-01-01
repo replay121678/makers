@@ -159,7 +159,7 @@ export async function readToyLists(dir = fileURLToPath(new URL('../loans/toys/',
         const n = Number(r[list.count]) || 1, loans = list.loans ? Number(r[list.loans]) || 0 : undefined;
         if (old) {
           if (!list.extra) old.count += n;
-          if (loans !== undefined) old.loans = (old.loans ?? 0) + loans;
+          if (loans !== undefined) { old.loans = (old.loans ?? 0) + loans; old.lent = (old.lent ?? 0) + (loans > 0); }
           if (list.price && Number(r[list.price]) > 0) old.price ??= won(r[list.price]);
           continue;
         }
