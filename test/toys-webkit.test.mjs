@@ -89,18 +89,21 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   const server = await serve(data); t.after(() => server.close());
   const base = 'http://127.0.0.1:'+server.address().port+'/sub', b = await pipeWebKit(1), run = b.evaluate;
   t.after(() => b.close());
-  const open = (path, width = 390, noJS = false) => b.open(base+path,{width,height:width === 390 ? 844 : 800,noJS,
-    // 캡처를 고르는 단추는 스크립트가 켜고, 표는 크게 나타났다가 제자리에 붙습니다. 움직임이 시작되기 전에 재지 않도록, 네 번 잇따라 멈춰 있으면 끝난 것으로 봅니다.
-    ready:"(window.still = document.readyState==='complete' && !!document.querySelector('h1') && !document.getAnimations().length"+(noJS ? '' : " && !document.querySelector('.pick') && !document.querySelector('.ways[hidden]')")+" ? (window.still||0)+1 : 0) > 3"});
+  const open = (path, width = 390, noJS = false, by = b) => by.open(base+path,{width,height:width === 390 ? 844 : 800,noJS,
+    // 표가 크게 나타났다가 붙는 움직임은 끄고 붙은 자리를 잽니다. 캡처를 고르는 단추는 스크립트가 켜므로 그때까지 기다립니다.
+    init:"addEventListener('DOMContentLoaded',()=>document.head.insertAdjacentHTML('beforeend','<style>.slip,.ink{animation:none!important}</style>'))",
+    ready:"document.readyState==='complete' && !!document.querySelector('h1')"+(noJS ? " && !document.getAnimations().length && performance.now()>1200" : " && !document.querySelector('.pick') && !document.querySelector('.ways[hidden]')")});
   const tool = new RegExp('^/(tools|'+Object.keys(questions).join('|')+')/');
   const pages = [...files.keys()].filter(p => p.endsWith('/index.html') && !tool.test(p)).map(p => p.slice(0,-10));
   assert.equal(pages.length, 97);
   const wrong = new Map();
-  for (const width of [390,1280]) for (const path of pages) {
-    await open(path, width);
-    for (const e of await run(audit)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
-    if (width === 390) for (const e of await run(badBreaks)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
-  }
+  // 두 너비를 브라우저 둘로 함께 봅니다. 차례로 보면 PC가 바쁠 때 한 파일의 시간 한도에 가까워집니다.
+  const wide = await pipeWebKit(1); t.after(() => wide.close());
+  await Promise.all([[390, b], [1280, wide]].map(async ([width, by]) => { for (const path of pages) {
+    await open(path, width, false, by);
+    for (const e of await by.evaluate(audit)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
+    if (width === 390) for (const e of await by.evaluate(badBreaks)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
+  } }));
   // 작은 전화기에서도 넘치지 않고 숫자와 단위, 낫표 앞뒤가 어색하게 갈라지지 않습니다. 시험 자료의 이름은 짧으므로 실제 목록에서 가장 긴 이름을 넣어 봅니다.
   for (const width of [360,320]) for (const path of ['/','/seoul-gwanak/','/muan/','/halli/','/halli/muan/','/tulip/seoul/','/mobile/','/mobile/daegu-dong/','/leap/','/how/','/else/','/ask/all/','/ask/family/']) {
     await open(path, width);
