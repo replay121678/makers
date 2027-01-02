@@ -182,7 +182,7 @@ function board(show) {
   return `<section class="turns"><h2><span class="keep">${area.name}에서는 장난감 ${lent}개를</span> <span class="keep"><b>${count(loans)}번</b> 빌려 갔습니다</span></h2>
 <p class="lead">AI가 말한 장난감을 ${esc(show.libraries.find(l => l.area === area.slug).name)}에서는 이만큼 돌려 썼습니다. 바를 정 자 하나가 다섯 번입니다.</p>
 <ul>${rows.map(r => `<li><a href="${address(r.x, area)}">${picture(r.x, 'loading="lazy"')}<b>${esc(r.x.name)}</b><small>${r.lent}개${r.price ? `, 하나에 ${r.price}` : ''}${r.edition ? ', 다른 판' : ''}</small></a>${tally(r.loans)}<strong>${count(r.loans)}번</strong></li>`).join('\n')}</ul>
-<p class="cite">${longDay(list.date)}에 나온 ${out(`https://www.data.go.kr/data/${list.src}/fileData.do`, '공공데이터포털의 목록')}에 적힌 대여 횟수를 더했습니다. 언제부터 센 것인지는 목록에 없습니다. <span class="keep">${source(show.week, 'https://www.genrank.com/ko-kr')}</span>${qs.length ? `<br>AI가 이 장난감들을 추천한 질문은 ${qs.map(q => `「${out(link(q.slug), q.text)}」`).join(', ')}입니다.` : ''}</p></section>`;
+<p class="cite">${longDay(list.date)}에 나온 ${out(`https://www.data.go.kr/data/${list.src}/fileData.do`, '공공데이터포털의 목록')}에 적힌 대여 횟수를 더했습니다. 언제부터 센 것인지는 목록에 없습니다. <span class="keep">${source(show.week, 'https://www.genrank.com/ko-kr')}</span>${qs.length ? `<br>AI에게 물은 말은 ${qs.map(q => `「${out(link(q.slug), q.text)}」`).join(', ')}입니다.` : ''}</p></section>`;
 }
 
 // 보기 장바구니입니다. 브라우저에서 읽은 줄을 그대로 두고, 이 동네의 표를 같은 규칙으로 미리 붙여 둡니다.
