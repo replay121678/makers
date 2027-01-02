@@ -40,7 +40,8 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   const base = 'http://127.0.0.1:'+server.address().port+'/sub', b = await pipeWebKit(1), run = b.evaluate;
   t.after(() => b.close());
   const open = (path, width = 390, noJS = false) => b.open(base+path,{width,height:width === 390 ? 844 : 800,noJS,
-    ready:"document.readyState==='complete' && !!document.querySelector('h1')"+(noJS ? '' : " && !document.querySelector('.pick')")});
+    // 캡처를 고르는 단추는 스크립트가 켜고, 표는 크게 나타났다가 제자리에 붙습니다. 둘이 끝난 뒤에 잽니다.
+    ready:"document.readyState==='complete' && !!document.querySelector('h1') && !document.getAnimations().some(a=>a.playState==='running')"+(noJS ? '' : " && !document.querySelector('.pick') && !document.querySelector('.ways[hidden]')")});
   const tool = new RegExp('^/(tools|'+Object.keys(questions).join('|')+')/');
   const pages = [...files.keys()].filter(p => p.endsWith('/index.html') && !tool.test(p)).map(p => p.slice(0,-10));
   assert.equal(pages.length, 97);
@@ -73,7 +74,7 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   const change = async (label, value, dest) => {
     await run(`(()=>{const s=document.querySelector('select[aria-label="${label} 고르기"]');s.value=[...s.options].find(o=>o.text==='${value}').value;s.dispatchEvent(new Event('change'));return true})()`);
     for (let i = 0; i < 100; i++) {
-      if (await run(`location.pathname+location.hash==='/sub${dest}' && document.readyState==='complete'`).catch(() => false)) return;
+      if (await run(`location.pathname+location.hash==='/sub${dest}' && document.readyState==='complete'`, 8000).catch(() => false)) return;
       await wait(50);
     }
     assert.fail(dest);

@@ -22,7 +22,7 @@ export async function pipeWebKit(scale) {
     env:{...process.env, CURL_COOKIE_JAR_PATH:join(tmpdir(), 'press-' + process.pid + '.db')}
   })
   await once(child,'spawn')
-  let next=0, buffer='', pageProxyId, targetId
+  let next=0, buffer='', pageProxyId, targetId, here=''
   const pending = new Map(), targets = new Map()
   let onTarget
   function receive(packet) {
@@ -39,11 +39,15 @@ export async function pipeWebKit(scale) {
       }
       if (info.isPaused) send('Target.resume',{targetId:info.targetId},packet.pageProxyId)
     }
+    // 쪽이 바뀌거나 죽으면 그 쪽에 보낸 물음에는 답이 오지 않습니다. 기다리지 않고 바로 알립니다.
+    if (method==='Target.targetDestroyed' || method==='Target.targetCrashed') {
+      for (const [lost,{to}] of pending) if (to===params.targetId) receive({id:lost,error:Error(method==='Target.targetCrashed' ? '쪽이 죽었습니다' : '쪽이 바뀌었습니다')})
+    }
     if (pending.has(id)) {
       const {resolve,reject,timer,label}=pending.get(id)
       clearTimeout(timer)
       pending.delete(id)
-      if (error) reject(Error(label+' '+error.message))
+      if (error) reject(Error(label+' '+error.message+' '+here))
       else resolve(result)
     }
   }
@@ -60,12 +64,12 @@ export async function pipeWebKit(scale) {
       else receive({id,error:exited})
     }
   })
-  function send(method,params={},proxy) {
+  function send(method,params={},proxy,ms=60000) {
     if (exited) return Promise.reject(exited)
     const id=++next
     const reply=new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{pending.delete(id); reject(Error('Timeout '+method))},60000)
-      pending.set(id,{resolve,reject,timer,label:method})
+      const timer=setTimeout(()=>{pending.delete(id); reject(Error('Timeout '+method+' '+here))},ms)
+      pending.set(id,{resolve,reject,timer,label:method,to:proxy==='inside' ? targetId : undefined})
     })
     const packet={id,method,params}
     if (proxy==='inside') {
@@ -76,9 +80,9 @@ export async function pipeWebKit(scale) {
     }
     return reply
   }
-  const page=(method,params)=>send(method,params,'inside')
-  async function evaluate(expression) {
-    const {result,wasThrown}=await page('Runtime.evaluate',{expression,returnByValue:true})
+  const page=(method,params,ms)=>send(method,params,'inside',ms)
+  async function evaluate(expression,ms) {
+    const {result,wasThrown}=await page('Runtime.evaluate',{expression,returnByValue:true},ms)
     if (wasThrown) throw Error(result.description)
     return result.value
   }
@@ -88,6 +92,7 @@ export async function pipeWebKit(scale) {
     async open(url,options={}) {
       const width=options.width || 1280
       const height=options.height || 800
+      here=url
       if (pageProxyId) await send('Target.close',{targetId,runBeforeUnload:false},pageProxyId)
       ;({pageProxyId}=await send('Playwright.createPage',{browserContextId}))
       // createPage 응답과 targetCreated 통지는 어느 쪽이든 먼저 올 수 있습니다.
@@ -103,9 +108,12 @@ export async function pipeWebKit(scale) {
       if (options.init) await page('Page.setBootstrapScript',{source:options.init})
       const {frameTree}=await page('Page.getResourceTree')
       await send('Playwright.navigate',{url,pageProxyId,frameId:frameTree.frame.id})
-      for (let i=0;i<500;i++) {
+      for (let i=0, lost=0;i<500;i++) {
         await delay(60)
-        const status=await evaluate(options.ready||"document.readyState==='complete'")
+        // 쪽을 여는 사이에 묻히는 물음이 있어 짧게 기다리고 다시 묻습니다. 여섯 번 잇따르면 멈춘 것으로 봅니다.
+        const status=await evaluate(options.ready||"document.readyState==='complete'",8000).then(v=>{lost=0; return v},e=>{
+          if (/쪽이 죽었습니다/.test(e.message) || ++lost>5 || !/^Timeout|쪽이 바뀌었습니다/.test(e.message)) throw e
+        })
         if (status===true) return
         if (status) throw Error(status)
       }
