@@ -13,7 +13,9 @@ import { readJson, writeJson } from '../src/genrank.mjs';
 import { measureSite } from '../src/size.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), dist = join(root, 'dist'), store = join(root, 'data', 'pages.git');
-const run = (cmd, args, env = {}) => { const r = spawnSync(cmd, args, { cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 << 20, windowsHide: true, env: { ...process.env, ...env } }); if (r.status !== 0) { console.error((r.stdout ?? '').split('\n').filter(l => !/^\s*(✔|ok )/.test(l)).slice(-60).join('\n')); throw new Error(`${cmd} ${args[0]}: 끝난 값 ${r.status}`); } return r.stdout.trim(); };
+// 시험이 실패하면 실패한 시험의 이름과 까닭만 남깁니다. 시험이 아닌 것은 끝의 60줄을 남깁니다.
+const failed = text => text.split(/^(?=# Subtest: )/m).filter(part => /^\s*not ok /m.test(part)).join('').slice(0, 20000) || text.split('\n').slice(-60).join('\n');
+const run = (cmd, args, env = {}) => { const r = spawnSync(cmd, args, { cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 << 20, windowsHide: true, env: { ...process.env, ...env } }); if (r.status !== 0) { console.error(failed(r.stdout ?? '')); throw new Error(`${cmd} ${args[0]}: 끝난 값 ${r.status}`); } return r.stdout.trim(); };
 // 공개 주소는 package.json의 homepage 한 곳에 적습니다. 다른 곳에 시험 삼아 올릴 때만 SITE_URL로 바꿉니다.
 process.env.SITE_URL ||= (await readJson(join(root, 'package.json')))?.homepage ?? '';
 if (!process.env.SITE_URL) throw new Error('package.json에 homepage가 없습니다');
