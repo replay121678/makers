@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { build, loadFixture } from '../src/build.mjs';
 import { esc } from '../src/html.mjs';
 import { areas, ownName, plain, readToyLists, sameName, toyAnswers, toyCases, toyQuestions, toys } from '../src/toys.mjs';
-import { blocks, headline, openDays, piece, toyPages } from '../src/toy-pages.mjs';
+import { blocks, headline, openDays, piece, tableOf, toyPages } from '../src/toy-pages.mjs';
 
 const toy = key => toys.find(t => t.key === key);
 const libraries = JSON.parse(await readFile('loans/libraries.json','utf8')), fact = JSON.parse(await readFile('loans/fact.json','utf8')), near = JSON.parse(await readFile('loans/near.json','utf8'));
@@ -326,4 +326,46 @@ test('장난감마다 그림과 그 높이가 있습니다', async () => {
     assert.ok(webp.length > 5000 && sizes[t.key] >= 100 && sizes[t.key] <= 720, t.key);
   }
   assert.deepEqual(Object.keys(sizes).sort(), toys.map(t => t.key).sort(), '쓰지 않는 그림이 남지 않습니다');
+});
+
+test('두 질문에서 같은 수가 추천한 장난감에는 초등학생을 물은 질문을 나중에 잇습니다', () => {
+  const show = toyCases([toyAnswers([
+    answer(toyQuestions.school, '2027-01-03', ['상어 아일랜드', '텀블링 몽키']),
+    answer(toyQuestions.five, '2027-01-03', ['징고']),
+    answer(toyQuestions.family, '2027-01-03', ['상어 아일랜드']),
+    answer(toyQuestions.sound, '2027-01-03', ['튤립 사운드북']),
+  ], '2027-01-03')], lists), names = tableOf({...show, libraries, week:'2027-01-03'}), slug = key => names.asks[names.toys[key].ai[1]][0];
+  assert.equal(names.toys.shark.ai[0], 1);
+  assert.equal(slug('shark'), toyQuestions.family);
+  assert.equal(slug('monkey'), toyQuestions.school);
+});
+
+test('첫 화면과 동네 쪽은 캡처, 첫 장면, 사실, 용산구 칠판, 선반 차례이고 물은 말이 겹치지 않습니다', () => {
+  const show = toyCases([toyAnswers([
+    answer(toyQuestions.school, '2027-01-03', ['할리갈리 컵스', '치킨차차']),
+    answer(toyQuestions.five, '2027-01-03', ['징고']),
+    answer(toyQuestions.family, '2027-01-03', ['할리갈리']),
+    answer(toyQuestions.sound, '2027-01-03', ['타이니 러브 모빌', '립프로그 100 워드북']),
+  ], '2027-01-03')], lists);
+  const pages = draw(show);
+  for (const path of ['/', '/muan/', '/seoul-gwanak/']) {
+    const html = pages.get(path), main = html.match(/<main>(.*?)<\/main>/s)[1], foot = html.match(/<footer[^>]*>(.*?)<\/footer>/s)[1];
+    const order = ['class="cart"', 'class="one scene"', 'class="fact"', 'class="turns"', 'class="shelf room"'].map(s => main.indexOf(s));
+    assert.ok(order.every(i => i >= 0), path + '의 다섯 구역이 모두 있어야 합니다');
+    assert.ok(order.every((i, k) => !k || i > order[k - 1]), path + '의 차례: ' + order.join(','));
+    // 용산구 칠판에는 칠판의 장난감들을 추천받은 질문만 한 번씩 링크합니다(할리갈리의 family 질문은 빠집니다).
+    const turnsHtml = main.match(/<section class="turns">.*?<\/section>/s)[0];
+    assert.match(turnsHtml, /href="https:\/\/www\.genrank\.com\/ko-kr"[^>]*>2027년 1월 3일 측정, 출처: GenRank\.com<\/a>/);
+    const qLinks = [...turnsHtml.matchAll(/href="https:\/\/www\.genrank\.com\/ko-kr\/q\/([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(qLinks, [toyQuestions.school, toyQuestions.five, toyQuestions.sound], path + ' 칠판 출처 질문');
+    // 선반 칸 안에는 GenRank 링크를 두지 않고, 선반 바로 아래에 측정일과 출처, 네 질문 링크를 둡니다.
+    const roomHtml = main.match(/<ul class="shelf room">.*?<\/ul>/s)[0];
+    assert.doesNotMatch(roomHtml, /genrank\.com/);
+    const afterRoom = main.slice(main.indexOf('</ul>', main.indexOf('class="shelf room"')) + 5);
+    assert.match(afterRoom, /2027년 1월 3일 측정, 출처: GenRank\.com/);
+    for (const slug of Object.values(toyQuestions)) {
+      assert.ok(afterRoom.includes('https://www.genrank.com/ko-kr/q/' + slug), path + ' 선반 아래 ' + slug);
+      assert.ok(!foot.includes('https://www.genrank.com/ko-kr/q/' + slug), path + ' 바닥글에 질문을 두 번 적지 않습니다');
+    }
+  }
 });

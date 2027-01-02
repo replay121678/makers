@@ -88,6 +88,13 @@ if (document.querySelector('.room')) for (const p of plans.read()) {
   note.append(link, ` ${day === p.go ? '빌리러 가는' : '반납하는'} 날은 ${left(day) ? `${say(new Date(day))}이고, ${left(day)}일 남았습니다.` : '오늘입니다.'} `, gone);
   document.querySelector('main').prepend(note);
 }
+// 첫 화면에서 캡처를 넣고 「그 밖의 동네」로 왔으면, 물어볼 말을 캡처에서 찾은 이름으로 바꿉니다. 한 번 쓰고 지웁니다.
+const words = document.querySelector('.ringing .words');
+if (words) {
+  let list; try { list = JSON.parse(sessionStorage.getItem('ask')); } catch { /* 깨진 값은 쓰지 않습니다. */ }
+  try { sessionStorage.removeItem('ask'); } catch { /* 저장을 막은 브라우저입니다. */ }
+  if (list?.length) words.textContent = words.nextElementSibling.dataset.copy = `${list.join(', ')}${list.length > 1 ? ' 가운데 지금 빌릴 수 있는 것이' : ''} 있나요? 회원 가입은 어떻게 하나요?`;
+}
 for (const b of document.querySelectorAll('[data-copy]')) {
   b.hidden = false;
   b.addEventListener('click', async () => {

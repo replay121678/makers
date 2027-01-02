@@ -1,23 +1,62 @@
 // 그림 속 글자를 이 기기 안에서 읽는 일꾼입니다. 화면이 멈추지 않도록 따로 돌고, 그림은 어디로도 보내지 않습니다.
 // 글자를 찾고 읽는 모델 둘은 PP-OCRv5의 작은 것(PaddlePaddle, Apache-2.0)이고 ONNX Runtime Web(MIT)으로 돌립니다.
+export const IDLE = 30000;
 const LONG = 960, TALL = 48, here = new URL('.', import.meta.url).href;
-async function load(name, add) {
-  const res = await fetch(here+name); if (!res.ok) throw Error(name+' '+res.status);
-  const parts = [];
-  for (const r = res.body.getReader();;) { const { done, value } = await r.read(); if (done) break; parts.push(value); add(value.length); }
-  const packed = new Blob(parts), [a, b] = new Uint8Array(await packed.slice(0, 2).arrayBuffer());
+// 받는 동안 30초 동안 한 바이트도 오지 않으면 멈춥니다. 조금씩 오고 있으면 기다리고, 읽는 단계에는 걸지 않습니다.
+export function watch(ms = IDLE) {
+  const ac = new AbortController(); let t, stop, live = 1;
+  const stalled = new Promise((_, no) => { stop = no; });
+  const touch = () => { if (!live) return; clearTimeout(t); t = setTimeout(() => { live = 0; ac.abort(); stop(Error('timeout')); }, ms); };
+  touch();
+  return {
+    touch, stalled,
+    clear() { live = 0; clearTimeout(t); },
+    abort() { live = 0; clearTimeout(t); ac.abort(); },
+    async get(url, onBytes) {
+      const res = await Promise.race([fetch(url, { signal:ac.signal }), stalled]);
+      if (!res.ok) throw Error(url+' '+res.status);
+      if (!res.body) {
+        const buf = new Uint8Array(await Promise.race([res.arrayBuffer(), stalled]));
+        if (buf.length) { touch(); onBytes?.(buf.length); }
+        return new Blob([buf]);
+      }
+      const parts = [], r = res.body.getReader();
+      try {
+        for (;;) {
+          const { done, value } = await Promise.race([r.read(), stalled]);
+          if (done) break;
+          if (value.length) { touch(); onBytes?.(value.length); }
+          parts.push(value);
+        }
+        return new Blob(parts);
+      } finally { if (ac.signal.aborted) r.cancel().catch(() => {}); }
+    }
+  };
+}
+async function unpack(packed) {
+  const [a, b] = new Uint8Array(await packed.slice(0, 2).arrayBuffer());
   // 서버가 이미 풀어서 준 것은 그대로 씁니다.
   return new Uint8Array(await (a === 0x1f && b === 0x8b ? new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))) : packed).arrayBuffer());
 }
-let ready;
+let ready, booting;
 const prepare = () => ready ??= (async () => {
-  const { total, wasm, det, rec, letters } = await (await fetch(here+'read.json')).json(); let got = 0;
-  const add = n => postMessage({ got:Math.min(1, (got += n)/total) });
-  const [ort, bin, d, r] = await Promise.all([import('./ort.wasm.min.mjs'), load(wasm, add), load(det, add), load(rec, add)]);
-  Object.assign(ort.env.wasm, { numThreads:1, wasmPaths:here, wasmBinary:bin.buffer }); ort.env.logLevel = 'error';
+  const w = watch(); let ort, bin, d, r, letters;
+  try {
+    const meta = JSON.parse(await (await w.get(here+'read.json')).text()); let got = 0; letters = meta.letters;
+    const add = n => postMessage({ got:Math.min(1, (got += n)/meta.total) });
+    [ort, , bin, d, r] = await Promise.all([
+      Promise.race([import('./ort.wasm.min.mjs').then(m => (w.touch(), m)), w.stalled]),
+      Promise.race([import('./ort-wasm-simd-threaded.mjs').then(() => w.touch()), w.stalled]),
+      w.get(here+meta.wasm, add), w.get(here+meta.det, add), w.get(here+meta.rec, add)
+    ]);
+  } catch (e) { w.abort(); throw e; } finally { w.clear(); }
+  // 받기가 끝나면 시간 제한을 풀고 프로그램을 켜는 단계를 알립니다.
+  booting = true; postMessage({ step:'boot' });
+  const [wb, db, rb] = await Promise.all([unpack(bin), unpack(d), unpack(r)]);
+  Object.assign(ort.env.wasm, { numThreads:1, wasmPaths:here, wasmBinary:wb.buffer }); ort.env.logLevel = 'error';
   const quiet = { logSeverityLevel:3 };
-  return { ort, letters:[...letters, ' '], det:await ort.InferenceSession.create(d, quiet), rec:await ort.InferenceSession.create(r, quiet) };
-})().catch(e => { ready = undefined; throw e; });
+  return { ort, letters:[...letters, ' '], det:await ort.InferenceSession.create(db, quiet), rec:await ort.InferenceSession.create(rb, quiet) };
+})().finally(() => { booting = false; }).catch(e => { ready = undefined; throw e; });
 // 그림에서 네모 하나를 오려 W×H로 줄이거나 키웁니다. 줄일 때는 여러 점을 섞고, 키울 때는 이웃한 네 점을 잇습니다. 모델은 파랑, 초록, 빨강 차례로 받습니다.
 function pixels({ data, width, height }, x, y, w, h, W, H, norm) {
   const n = W*H, out = new Float32Array(3*n), nx = Math.max(1, Math.round(w/W)), ny = Math.max(1, Math.round(h/H)), share = 1/(nx*ny*255);
@@ -79,11 +118,14 @@ async function readLine({ ort, rec, letters }, img, box) {
   }
   if (n && sure/n > .5) return { text, at, box:box.map(Math.round) };
 }
-onmessage = async ({ data:{ id, img } }) => {
+if (typeof postMessage === 'function') globalThis.onmessage = async ({ data:{ id, img } }) => {
   try {
+    if (booting) postMessage({ id, step:'boot' });
+    else if (!ready) postMessage({ id, step:'load' });
     const kit = await prepare(); if (!img) return;
+    postMessage({ id, step:'find' });
     const found = await findLines(kit, img); postMessage({ id, lines:found.length });
-    for (const box of found) postMessage({ id, line:await readLine(kit, img, box) });
+    for (let i = 0; i < found.length; i++) postMessage({ id, at:i+1, line:await readLine(kit, img, found[i]) });
     postMessage({ id, done:true });
   } catch (e) { postMessage({ id, error:String(e?.message ?? e) }); }
 };

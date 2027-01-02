@@ -114,6 +114,11 @@ test('자료가 나오는 모든 화면에 측정일과 출처가 보이고, 본
     assert.match(h,/^<!-- teum: no, /);
     assert.match(h,/property="og:site_name" content="사기 전에 빌리기"/);
     assert.match(h,/href="https:\/\/www.genrank.com\/ko-kr[^"]*"[^>]*>\d{4}년 \d+월 \d+일 측정, 출처: GenRank\.com<\/a>/);
+    if (h.includes('class="shelf room"')) {
+      const afterRoom = h.slice(h.indexOf('</ul>', h.indexOf('class="shelf room"')), h.indexOf('<footer'));
+      assert.match(afterRoom, /2026년 12월 20일 측정, 출처: GenRank\.com/, path + ' 선반 바로 아래 출처');
+      assert.doesNotMatch(h.slice(h.indexOf('<footer')), /물은 말/, path + ' 바로 위에 있는 물은 말을 바닥글에 거듭 적지 않습니다');
+    }
   }
 });
 

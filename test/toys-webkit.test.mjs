@@ -1,15 +1,65 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
 import { build, loadFixture } from '../src/build.mjs';
 import { serve } from '../src/serve.mjs';
-import { areas } from '../src/toys.mjs';
+import { areas, readToyLists, toyAnswers, toyCases, toyQuestions } from '../src/toys.mjs';
+import { toyPages } from '../src/toy-pages.mjs';
 import { questions } from '../src/borrow.mjs';
 import { pipeWebKit } from '../design/comp/webkit.mjs';
 import { cards } from './cards.mjs';
+
+// 숫자와 단위, 낫표 앞뒤의 조사가 줄바꿈으로 어색하게 갈라지는 자리를 Range.getClientRects로 찾습니다.
+const badBreaks = String.raw`(()=>{
+  const errors = [], range = document.createRange();
+  const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.opacity !== '0'; };
+  const lines = r => new Set([...r.getClientRects()].filter(b => b.width > 0 && b.height > 0).map(b => Math.round(b.top / 3)));
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; n = walk.nextNode(); ) {
+    const el = n.parentElement;
+    if (!el || !seen(el)) continue;
+    for (const m of n.data.matchAll(/\d[\d,.]*(?:\s?(?:만|천))?\s?(?:초|분|시|일|주|월|년|세|살|박|개|곳|가지|번|번째|명|줄|권|종|원|세트|층|동|호|등|위|단계|회|인치|대|MB|KB|GB|km|cm|mm|m|%)/g)) {
+      range.setStart(n, m.index);
+      range.setEnd(n, m.index + m[0].length);
+      if (lines(range).size > 1) errors.push('단위 갈라짐 ' + m[0]);
+    }
+    if (el.closest('.asked small:not(.note)')) {
+      for (const m of n.data.matchAll(/\S+/g)) {
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        if (lines(range).size > 1) errors.push('꼬리말 갈라짐 ' + m[0]);
+      }
+      const chip = el.closest('small').querySelector('.chip');
+      if (chip && n.data.trim()) {
+        range.selectNodeContents(n);
+        const nr = [...range.getClientRects()].filter(b => b.width > 0 && b.height > 0);
+        if (nr.length && Math.abs(nr[0].top - chip.getBoundingClientRect().top) > 8) errors.push('표와 수 갈라짐 ' + n.data.trim());
+      }
+    }
+    if (n.previousSibling && !el.closest('h1') && /^[」)\].,?!]|^(?:의|은|는|이|가|을|를|에|에서|과|와|도|만|로|으로|부터|까지)/.test(n.data)) {
+      const prev = document.createRange();
+      prev.selectNodeContents(n.previousSibling);
+      const pr = [...prev.getClientRects()].filter(b => b.width > 0 && b.height > 0);
+      range.setStart(n, 0);
+      range.setEnd(n, 1);
+      const cr = [...range.getClientRects()].filter(b => b.width > 0 && b.height > 0);
+      if (pr.length && cr.length && Math.round(cr[0].top / 3) > Math.round(pr.at(-1).top / 3)) errors.push('뒤따른 글자 떨어짐 ' + n.data.slice(0, 10));
+    }
+    if (n.nextSibling && !el.closest('h1') && /[「(\[]$/.test(n.data)) {
+      range.setStart(n, n.data.length - 1);
+      range.setEnd(n, n.data.length);
+      const cr = [...range.getClientRects()].filter(b => b.width > 0 && b.height > 0);
+      const next = document.createRange();
+      next.selectNodeContents(n.nextSibling);
+      const nr = [...next.getClientRects()].filter(b => b.width > 0 && b.height > 0);
+      if (cr.length && nr.length && Math.round(nr[0].top / 3) > Math.round(cr[0].top / 3)) errors.push('여는 낫표 떨어짐 ' + n.data.slice(-6));
+    }
+  }
+  return errors;
+})()`;
 
 // 가로로 넘치는 것, 너무 작은 누를 자리, 화면 밖으로 나간 것, 잘린 이름, 서로 겹친 표를 찾습니다.
 const audit = `(()=>{
@@ -40,8 +90,8 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   const base = 'http://127.0.0.1:'+server.address().port+'/sub', b = await pipeWebKit(1), run = b.evaluate;
   t.after(() => b.close());
   const open = (path, width = 390, noJS = false) => b.open(base+path,{width,height:width === 390 ? 844 : 800,noJS,
-    // 캡처를 고르는 단추는 스크립트가 켜고, 표는 크게 나타났다가 제자리에 붙습니다. 둘이 끝난 뒤에 잽니다.
-    ready:"document.readyState==='complete' && !!document.querySelector('h1') && !document.getAnimations().some(a=>a.playState==='running')"+(noJS ? '' : " && !document.querySelector('.pick') && !document.querySelector('.ways[hidden]')")});
+    // 캡처를 고르는 단추는 스크립트가 켜고, 표는 크게 나타났다가 제자리에 붙습니다. 움직임이 시작되기 전에 재지 않도록, 네 번 잇따라 멈춰 있으면 끝난 것으로 봅니다.
+    ready:"(window.still = document.readyState==='complete' && !!document.querySelector('h1') && !document.getAnimations().length"+(noJS ? '' : " && !document.querySelector('.pick') && !document.querySelector('.ways[hidden]')")+" ? (window.still||0)+1 : 0) > 3"});
   const tool = new RegExp('^/(tools|'+Object.keys(questions).join('|')+')/');
   const pages = [...files.keys()].filter(p => p.endsWith('/index.html') && !tool.test(p)).map(p => p.slice(0,-10));
   assert.equal(pages.length, 97);
@@ -49,10 +99,12 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   for (const width of [390,1280]) for (const path of pages) {
     await open(path, width);
     for (const e of await run(audit)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
+    if (width === 390) for (const e of await run(badBreaks)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
   }
-  // 작은 전화기에서도 넘치지 않습니다. 시험 자료의 이름은 짧으므로 실제 목록에서 가장 긴 이름을 넣어 봅니다.
-  for (const width of [360,320]) for (const path of ['/','/seoul-gwanak/','/muan/','/halli/','/halli/muan/','/tulip/seoul/','/how/','/else/','/ask/all/','/ask/family/']) {
+  // 작은 전화기에서도 넘치지 않고 숫자와 단위, 낫표 앞뒤가 어색하게 갈라지지 않습니다. 시험 자료의 이름은 짧으므로 실제 목록에서 가장 긴 이름을 넣어 봅니다.
+  for (const width of [360,320]) for (const path of ['/','/seoul-gwanak/','/muan/','/halli/','/halli/muan/','/tulip/seoul/','/mobile/','/mobile/daegu-dong/','/leap/','/how/','/else/','/ask/all/','/ask/family/']) {
     await open(path, width);
+    for (const e of await run(badBreaks)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
     await run("(()=>{for(const e of document.querySelectorAll('.names li>:is(a,span)'))e.textContent='블루래빗 아기 사운드북 3종 세트 잘먹겠습니다 치카치카 안녕 잘자요';return true})()");
     for (const e of await run(audit)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
   }
@@ -147,4 +199,48 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   await open('/louie/#muan');
   assert.deepEqual(await run(missing), ['muan'], '고른 동네의 말만 보입니다');
   assert.ok(await run("document.querySelectorAll('#muan .on').length>0"));
+  // 첫 화면과 동네 쪽에서 구역 차례가 위에서부터 캡처, 첫 장면, 사실, 용산구 칠판, 선반 순으로 놓입니다.
+  for (const path of ['/', '/muan/']) {
+    await open(path, 390);
+    const tops = await run("['.cart','.scene','.fact','.turns','.room'].map(s=>Math.round(document.querySelector(s).getBoundingClientRect().top+scrollY))");
+    assert.ok(tops.every((y, i) => !i || y > tops[i - 1]), path + ' 구역 높이 차례: ' + tops.join(','));
+  }
+  // 용산구 칠판에 일곱 가지(1,499번, 바를 정 자 302개)가 모두 올라와도 전화기에서 900px 안에 들어오고, 영상 쪽의 초 표시도 꺾이지 않습니다.
+  const lists = await readToyLists(), json = async name => JSON.parse(await readFile('loans/' + name, 'utf8'));
+  const say = (name, model_id = 'openai/gpt-test') => ({ model_id, status:'ok', response_text:name + ' 추천합니다.', entities:[{ name, rank:1 }] });
+  const full = toyCases([toyAnswers([
+    { question:{ slug:toyQuestions.school, text:'초등학생이랑 하기 좋은 보드게임 추천해 줘' }, responses:[say('할리갈리 컵스')] },
+    { question:{ slug:toyQuestions.five, text:'5세 아이랑 하기 좋은 보드게임 뭐 있어?' }, responses:[say('징고'), say('루핑루이', 'google/gemini-test')] },
+    { question:{ slug:toyQuestions.family, text:'아이와 가족이 함께 즐기기 좋은 보드게임은?' }, responses:[say('치킨차차')] },
+    { question:{ slug:toyQuestions.sound, text:'아기 사운드북 인기 있는 거 추천해 줘' }, responses:[say('타이니 러브 모빌'), say('코니스 에듀테이블', 'google/gemini-test'), say('립프로그 100 워드북', 'anthropic/claude-test')] },
+  ], '2026-12-27')], lists);
+  const syn = new Map(), rebase = html => html.replace(/(\s(?:href|src|poster|data-src)=")\/(?!\/)/g, '$1/sub/');
+  toyPages({ url:'https://example.test/sub', version:'x', csp:'', test:true }, {
+    ...full, libraries:await json('libraries.json'), fact:await json('fact.json'), near:await json('near.json'), week:'2026-12-27',
+    film:{ week:'2026-12-27', scenes:[
+      ['0초', '장바구니를 캡처해 넣으면 빌릴 수 있는 것에 노란 표가 붙습니다', '/'],
+      ['33초', '서울 관악구 장난감도서관에서 할리갈리를 빌리는 방법과 대여 상태 보기', '/halli/seoul-gwanak/'],
+      ['52초', '빌리러 갈 날과 반납할 날을 달력에 넣기', '/halli/seoul-gwanak/'],
+    ] },
+  }, (p, h) => syn.set(p, rebase(h)));
+  await writeFile(join(data, 'sub', 'full-turns.html'), syn.get('/'));
+  await writeFile(join(data, 'sub', 'film-check.html'), syn.get('/film/'));
+  for (const width of [320, 360, 390]) {
+    await open('/full-turns.html', width);
+    assert.deepEqual(await run(audit), [], '일곱 가지 칠판 ' + width);
+    assert.deepEqual(await run(badBreaks), [], '일곱 가지 칠판 줄바꿈 ' + width);
+    const board = await run(`(()=>{
+      const t = document.querySelector('.turns'), marks = [...t.querySelectorAll('.tally i')];
+      const fonts = [...t.querySelectorAll('li b,li small,li strong')].map(e => parseFloat(getComputedStyle(e).fontSize));
+      const boxes = marks.map(m => { const r = m.getBoundingClientRect(); return Math.min(r.width, r.height); });
+      return { h:Math.round(t.getBoundingClientRect().height), count:marks.length, minMark:Math.min(...boxes), minFont:Math.min(...fonts) };
+    })()`);
+    assert.equal(board.count, 302, width + ' 바를 정 자 개수');
+    assert.ok(board.h <= 900, width + ' 칠판 높이 ' + board.h);
+    assert.ok(board.minMark >= 11, width + ' 바를 정 자 크기 ' + board.minMark);
+    assert.ok(board.minFont >= 15, width + ' 이름과 숫자 글자 크기 ' + board.minFont);
+    await open('/film-check.html', width);
+    assert.deepEqual(await run(audit), [], '영상 쪽 ' + width);
+    assert.deepEqual(await run(badBreaks), [], '영상 쪽 줄바꿈 ' + width);
+  }
 });

@@ -1,11 +1,24 @@
 // 장바구니를 캡처한 그림이나 AI에게 받은 답을 넣으면, 이 동네에서 빌릴 수 있는 이름에 노란 표를 붙입니다.
 // 그림과 글은 이 기기에서만 읽습니다. 그림을 읽는 일은 read/reader.js가 따로 돌며 합니다.
 const box = document.querySelector('.cart'), version = new URL(import.meta.url).search;
-const { find, findInLines, said, slip, spot, sum } = await import('./match.js'+version);
+const { beside, find, findInLines, said, slip, spot, sum, wide } = await import('./match.js'+version);
 const $ = s => box.querySelector(s), shot = $('.shot'), paper = $('.paper'), head = $('.total'), note = $('.told'), save = $('.save'), again = $('.again');
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-let names, reader, turn = 0, slow, last, area = box.dataset.area, seen, ready;
-const table = () => names ??= fetch(new URL('../names.json'+version, import.meta.url)).then(r => r.ok ? r.json() : Promise.reject(Error(r.status))).then(t => ready = t).catch(e => { names = undefined; throw e; });
+let names, reader, awake, turn = 0, slow, born, last, area = box.dataset.area, seen, ready, jump;
+const first = area, below = []; for (let e = box; (e = e.nextElementSibling);) if (!e.hidden) below.push(e);
+// 30초 동안 한 바이트도 오지 않으면 멈춥니다.
+async function pull(url) {
+  const ac = new AbortController(); let t;
+  const tick = () => { clearTimeout(t); t = setTimeout(() => ac.abort(), 30000); };
+  tick();
+  try {
+    const res = await fetch(url, { signal:ac.signal }); if (!res.ok) throw Error(res.status);
+    const parts = [];
+    for (const r = res.body.getReader();;) { const { done, value } = await r.read(); if (done) break; if (value.length) tick(); parts.push(value); }
+    return JSON.parse(await new Blob(parts).text());
+  } finally { clearTimeout(t); }
+}
+const table = () => names ??= pull(new URL('../names.json'+version, import.meta.url)).then(t => ready = t).catch(e => { names = undefined; throw e; });
 const tell = (big, small) => { if (big !== undefined) head.textContent = big; note.textContent = small; };
 const at = path => new URL('..'+path, import.meta.url).href;
 
@@ -28,67 +41,97 @@ function stick(hits, table, W, H) {
   }
 }
 function finish(hits, table) {
-  const r = sum(hits, table, area);
-  tell(r.head, r.yes ? `빌리는 사람: ${r.who}. 노란 표를 누르면 빌리는 방법이 나옵니다.` : r.ask ? '흰 표를 누르면 도서관의 누리집에서 그 이름을 찾아봅니다.' : '이름이 작거나 잘렸으면 그 부분만 크게 캡처해 보세요.');
-  $('.picks').replaceChildren(...said(hits, table, area).map(r => {
+  const r = sum(hits, table, area), rows = said(hits, table, area), read = new Set(hits.map(h => h.key ?? h.name)).size;
+  tell(r.head, r.yes ? `빌리는 사람: ${r.who}. 노란 표를 누르면 빌리는 방법이 나옵니다.` : r.ask ? '흰 표를 누르면 도서관의 누리집에서 그 이름을 찾아봅니다.' : read ? `이름을 ${read}가지 읽었지만 이 동네 목록에는 없습니다.${rows.length ? ' 있는 동네를 아래에 적었습니다.' : ''}` : '이름이 작거나 잘렸으면 그 부분만 크게 캡처해 보세요.');
+  $('.picks').replaceChildren(...rows.map(r => {
     const li = make('li'), a = make('a'), q = make('a', 'asks', `「${r.text}」`); a.append(make('b', '', r.name)); a.href = at(r.href); q.href = r.ask;
     a.target = q.target = '_blank'; a.rel = q.rel = 'noopener'; li.append(a, ' ', make('span', '', r.told), ' ', q); return li;
   }));
 }
-const trouble = retry => { clearTimeout(slow); tell('글자 읽는 프로그램을 받지 못했습니다', '인터넷 연결을 확인하고 다시 해 보세요. 글로 붙여 넣으면 이 프로그램이 없어도 찾습니다.'); again.hidden = false; again.onclick = retry; };
+const off = () => { clearTimeout(slow); clearTimeout(born); };
+const trouble = retry => { off(); tell('글자 읽는 프로그램을 받지 못했습니다', '인터넷 연결을 확인하고 다시 해 보세요. 글로 붙여 넣으면 이 프로그램이 없어도 찾습니다.'); again.hidden = false; again.onclick = retry; };
 
 async function readPicture(file) {
   const now = ++turn, retry = () => readPicture(file); again.hidden = save.hidden = $('.try').hidden = true; $('.picks').replaceChildren();
-  tell('글자를 읽고 있습니다', '처음에는 읽는 프로그램 17MB를 받습니다.');
+  off(); let msg = '처음에는 읽는 프로그램 17MB를 받습니다.', late, total = 0;
+  // 12초 뒤 느림 안내는 끝날 때까지 남깁니다.
+  const say = s => { msg = s; tell(undefined, late ? s+' 조금 느립니다. 그대로 두면 끝납니다.' : s); };
+  tell('글자를 읽고 있습니다', msg);
   const img = make('img'); img.alt = '넣은 그림'; img.src = URL.createObjectURL(file);
   try { await img.decode(); } catch { return tell('그림을 열지 못했습니다', 'JPG나 PNG 그림을 골라 주세요.'); }
   if (now !== turn) return;
-  paper.hidden = true; shot.hidden = false; shot.replaceChildren(img); shot.classList.add('reading');
+  paper.hidden = true; shot.hidden = false; shot.replaceChildren(img); shot.className = 'shot reading';
   if (matchMedia('(max-width:900px)').matches) $('.result').scrollIntoView({ block:'start', behavior:'smooth' });
   // 사진은 글자를 읽기에 알맞은 너비로 줄입니다.
   const r = Math.min(1, 1600/img.naturalWidth, Math.sqrt(16e6/(img.naturalWidth*img.naturalHeight))), W = Math.round(img.naturalWidth*r), H = Math.round(img.naturalHeight*r);
   const c = make('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d', { willReadFrequently:true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
-  clearTimeout(slow); slow = setTimeout(() => { note.textContent += ' 조금 느립니다. 그대로 두면 끝납니다.'; }, 12000);
+  slow = setTimeout(() => { if (now === turn) { late = 1; say(msg); } }, 12000);
   const lines = []; seen = undefined;
   try {
     const t = await table(); if (now !== turn) return;
+    const stop = () => { reader?.terminate(); reader = awake = undefined; shot.classList.remove('reading'); trouble(retry); };
     reader ??= new Worker(new URL('../read/reader.js'+version, import.meta.url), { type:'module' });
-    reader.onerror = () => { reader = undefined; shot.classList.remove('reading'); trouble(retry); };
+    reader.onerror = () => now === turn && stop();
+    if (!awake) born = setTimeout(() => now === turn && stop(), 30000);
     reader.onmessage = ({ data }) => {
-      if (data.got !== undefined) { if (!lines.length) tell(undefined, `읽는 프로그램을 받고 있습니다. ${Math.round(data.got*100)}%`); return; }
-      if (data.id !== turn) return;
-      if (data.error) { shot.classList.remove('reading'); reader.terminate(); reader = undefined; return trouble(retry); }
-      if (data.lines !== undefined) tell(undefined, `글 ${data.lines}줄을 읽고 있습니다.`);
-      if (data.line) { lines.push(data.line); stick(findInLines(lines, t), t, W, H); shot.style.setProperty('--read', data.line.box[3]/H); }
-      if (data.done) { clearTimeout(slow); shot.classList.remove('reading'); seen = { img, W, H, lines }; done(t); }
+      if (now !== turn) return;
+      awake = 1; clearTimeout(born);
+      if (data.got !== undefined) return !lines.length && !total && say(`읽는 프로그램을 받고 있습니다. ${Math.round(data.got*100)}%`);
+      if (data.step === 'boot') return say('읽는 프로그램을 켜고 있습니다.');
+      if (data.id !== now) return;
+      if (data.error) return stop();
+      if (data.step === 'find') say('글자가 있는 자리를 찾고 있습니다.');
+      if (data.lines) say(`글 ${total = data.lines}줄을 읽고 있습니다.`);
+      if (data.at) say(`글 ${total}줄 가운데 ${data.at}줄을 읽었습니다.`);
+      if (data.line) { lines.push(data.line); stick(findInLines(lines, t, area), t, W, H); shot.style.setProperty('--read', data.line.box[3]/H); }
+      if (data.done) { off(); shot.classList.remove('reading'); seen = { img, W, H, lines }; done(t); }
     };
     const { data } = g.getImageData(0, 0, W, H); reader.postMessage({ id:now, img:{ data, width:W, height:H } }, [data.buffer]);
-  } catch { shot.classList.remove('reading'); trouble(retry); }
+  } catch { if (now === turn) { shot.classList.remove('reading'); trouble(retry); } }
 }
 // 읽기를 마친 그림입니다. 동네를 바꾸면 읽은 줄로 표만 다시 붙입니다.
 function done(t) {
-  const { lines, W, H } = seen, hits = findInLines(lines, t), k = W/shot.clientWidth, taken = []; stick(hits, t, W, H); finish(hits, t);
+  const { lines, W, H } = seen, hits = findInLines(lines, t, area), k = W/shot.clientWidth, taken = [], tagged = hits.filter(h => slip(h, t, area)); stick(hits, t, W, H); finish(hits, t);
+  // 이름이 촘촘하게 놓였으면 표를 한 줄로 줄입니다.
+  const thin = tagged.some(h => tagged.some(n => n.line.box[1] > h.line.box[1] && n.line.box[1]-h.line.box[1] < 50*k && !h.right)); shot.classList.toggle('thin', thin || wide(W, H)); shot.classList.toggle('wide', wide(W, H));
   // 글을 다 읽었으므로 표를 글자가 덜 가리는 자리로 옮깁니다.
   for (const h of hits) {
     const e = shot.querySelector(`a[data-id="${CSS.escape((h.key ?? h.name)+h.index)}"]`); if (!e) continue;
-    h.y = spot(h, lines, taken, W, (e.offsetWidth-20)*k, e.offsetHeight*k); taken.push(h.y); e.style.setProperty('--y', (h.y/H*100).toFixed(2)+'%');
+    const w = e.offsetWidth*k, to = wide(W, H) ? beside(h, w) : h;
+    h.y = spot(to, lines, taken, W, to.right ? w : w-20*k, e.offsetHeight*k); if (to.right) e.style.right = (1-taken.at(-1)[2]/W)*100+'%'; e.style.setProperty('--y', (h.y/H*100).toFixed(2)+'%');
   }
-  last = { ...seen, hits:hits.map(h => [h, slip(h, t, area)]).filter(([, s]) => s?.sure), head:head.textContent }; save.hidden = !last.hits.length;
+  last = { ...seen, thin, hits:hits.map(h => [h, slip(h, t, area)]).filter(([, s]) => s?.sure), head:head.textContent }; save.hidden = !last.hits.length;
 }
 addEventListener('go', e => {
+  if (!seen || !ready) return;
   const next = new URL(e.detail.value).pathname.split('/').at(-2), town = e.detail.selectedOptions[0].text;
-  if (!seen || !ready || !box.contains(e.detail) || !Object.hasOwn(ready.areas, next)) return;
-  e.preventDefault(); area = next; try { localStorage.setItem('town', town); } catch { /* 저장을 막은 브라우저입니다. */ }
+  if (next === 'else') {
+    const hits = seen.text ? find(seen.text, ready) : findInLines(seen.lines, ready);
+    const list = [...new Set(hits.map(h => h.key ? ready.toys[h.key].name : h.name))].slice(0, 6);
+    try { list.length ? sessionStorage.setItem('ask', JSON.stringify(list)) : sessionStorage.removeItem('ask'); } catch {}
+    return;
+  }
+  if (!box.contains(e.detail) || !Object.hasOwn(ready.areas, next)) return;
+  e.preventDefault(); area = next; try { localStorage.setItem('town', town); } catch {}
+  const same = next === first, main = box.parentElement;
+  // 선반을 숨겨도 높이가 줄어 튀지 않게 합니다.
+  main.style.minHeight = same ? '' : Math.max(0, scrollY+innerHeight-main.offsetTop-(main.nextElementSibling?.offsetHeight ?? 0)+1)+'px';
+  for (const el of below) el.hidden = !same;
+  if (!same) {
+    if (!jump) box.after(jump = make('p', 'elsewhere')), jump.append(make('a'));
+    Object.assign(jump.firstChild, { href:e.detail.value, textContent:`${town}에서 빌릴 수 있는 장난감 모두 보기` });
+  }
+  if (jump) jump.hidden = same;
   if (seen.text) return readText(seen.text);
-  for (const e of shot.querySelectorAll('[data-id]')) e.remove();
+  for (const el of shot.querySelectorAll('[data-id]')) el.remove();
   done(ready);
 });
 async function readText(text) {
-  const now = ++turn; again.hidden = save.hidden = $('.try').hidden = true; clearTimeout(slow); seen = { text };
-  let t; try { t = await table(); } catch { tell('장난감 이름표를 받지 못했습니다', '인터넷 연결을 확인하고 다시 해 보세요.'); again.hidden = false; again.onclick = () => readText(text); return; }
+  const now = ++turn; again.hidden = save.hidden = $('.try').hidden = true; off(); seen = { text };
+  let t; try { t = await table(); } catch { if (now !== turn) return; tell('장난감 이름표를 받지 못했습니다', '인터넷 연결을 확인하고 다시 해 보세요.'); again.hidden = false; again.onclick = () => readText(text); return; }
   if (now !== turn) return;
-  const hits = find(text, t).map((h, i) => ({ ...h, index:0, i })), out = []; let from = 0;
+  const hits = find(text, t, false, area).map((h, i) => ({ ...h, index:0, i })), out = []; let from = 0;
   for (const h of hits) {
     const s = slip(h, t, area); if (!s) continue;
     const a = link(s); a.className = s.sure ? 'same' : 'same ask'; a.textContent = text.slice(h.start, h.end); out.push(text.slice(from, h.start), a); from = h.end;
@@ -110,21 +153,21 @@ addEventListener('paste', e => {
 addEventListener('dragover', e => { if ([...e.dataTransfer?.types ?? []].includes('Files')) { e.preventDefault(); box.classList.add('over'); } });
 addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('over'); });
 addEventListener('drop', e => { box.classList.remove('over'); const f = image(e.dataTransfer?.files); if (f) { e.preventDefault(); readPicture(f); } });
-$('.ways').hidden = $('.try').hidden = false;
+$('.ways').hidden = write.disabled = false;
 
 // 표가 붙은 모습을 그림으로 만들어 보내거나 저장합니다.
 save.addEventListener('click', async () => {
-  const { img, W, H, lines, hits, head:title } = last, taken = [], home = new URL(at('/')), k = W/390, c = make('canvas'), g = c.getContext('2d'), top = 76*k; c.width = W; c.height = H+top;
+  const { img, W, H, lines, hits, thin, head:title } = last, taken = [], home = new URL(at('/')), k = W/(wide(W, H) ? 900 : 390), c = make('canvas'), g = c.getContext('2d'), top = 76*k; c.width = W; c.height = H+top;
   g.fillStyle = '#274635'; g.fillRect(0, 0, W, top); g.fillStyle = '#ffd84a'; g.textBaseline = 'middle';
   const font = (w, px) => { g.font = `${w} ${px*k}px "Gothic A1","Malgun Gothic",sans-serif`; };
   for (let px = 22; font(800, px), g.measureText(title).width > W-36*k; px--);
   g.fillText(title, 18*k, 31*k);
   g.fillStyle = '#f6f2e4'; font(400, 13); g.fillText('사기 전에 빌리기  '+(home.host+home.pathname).replace(/\/$/, ''), 18*k, 56*k); g.drawImage(img, 0, top, W, H);
   for (const [h, s] of hits) {
-    font(700, 15); const w = Math.max(g.measureText(s.name).width, 90*k)+28*k, x = W-w-6*k, t = 52*k, down = spot(h, lines, taken, W, w+6*k, t), y = top+down; taken.push(down);
-    g.fillStyle = '#ffd84a66'; g.fillRect(h.x0, top+h.line.box[1], h.x1-h.x0, h.line.box[3]-h.line.box[1]);
+    font(400, 13); const small = g.measureText(s.note).width; font(700, 15); const w = Math.max(g.measureText(s.name).width, small)+28*k, t = (thin ? 32 : 52)*k, down = spot(wide(W, H) ? beside(h, w) : h, lines, taken, W, w+6*k, t), x = taken.at(-1)[0], y = top+down;
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffdf66'; g.fillRect(h.x0, top+h.line.box[1], h.x1-h.x0, h.line.box[3]-h.line.box[1]); g.globalCompositeOperation = 'source-over';
     g.fillStyle = '#ffd84a'; g.beginPath(); for (const [a, b] of [[10*k, 0], [w, 0], [w, t], [10*k, t], [0, t-10*k], [0, 10*k]]) g.lineTo(x+a, y+b); g.fill();
-    g.fillStyle = '#15231c'; g.fillText(s.name, x+16*k, y+18*k); font(400, 13); g.fillText(s.note, x+16*k, y+37*k);
+    g.fillStyle = '#15231c'; g.fillText(s.name, x+16*k, y+(thin ? 17 : 18)*k); if (!thin) { font(400, 13); g.fillText(s.note, x+16*k, y+37*k); }
   }
   const file = new File([await new Promise(r => c.toBlob(r, 'image/jpeg', .9))], '빌릴 수 있는 장바구니.jpg', { type:'image/jpeg' });
   try { if (navigator.canShare?.({ files:[file] }) && matchMedia('(pointer:coarse)').matches) return await navigator.share({ files:[file], title, url:location.href }); } catch (e) { if (e.name === 'AbortError') return; }

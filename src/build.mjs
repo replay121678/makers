@@ -74,6 +74,9 @@ export function plan({ weeks, pending, test = false }) {
   return {week:weeks[0].week, test, borrow, toys};
 }
 
+// 방문자에게 보내는 스크립트에서는 들여쓰기와 한 줄짜리 주석을 뺍니다.
+export const lean = code => code.replace(/^[ \t]*(?:\/\/.*)?/gm, '').replace(/\n{2,}/g, '\n');
+
 export async function build({ source, out = join(ROOT,'dist'), data = join(ROOT,'data'),
   url = process.env.SITE_URL || 'http://localhost:4173', faces = !source.test, localCards = !!source.test, cards = join(data,'og'), log = console.log } = {}) {
   const show = plan(source);
@@ -94,9 +97,8 @@ export async function build({ source, out = join(ROOT,'dist'), data = join(ROOT,
     files.put(path, body);
   };
   const text = name => readFile(join(ROOT,'site',name),'utf8');
-  // 공구 스크립트의 5,000바이트 한도를 지키도록 들여쓰기와 한 줄짜리 주석만 뺍니다.
-  const style = await text('look.css'), script = (await text('look.js')).replace(/^[ \t]*(?:\/\/.*)?/gm, '');
-  const toyStyle = await text('toy.css'), toyScript = await text('toy.js'), cartScript = await text('cart.js'), matchScript = await text('match.js'), reader = await text('read/reader.js');
+  const style = await text('look.css'), script = lean(await text('look.js'));
+  const toyStyle = await text('toy.css'), [toyScript, cartScript, matchScript] = await Promise.all(['toy.js', 'cart.js', 'match.js'].map(async f => lean(await text(f)))), reader = await text('read/reader.js');
   const names = JSON.stringify(tableOf(toys));
   const render = add => {
     toyPages(site, toys, (path, html) => add(path.endsWith('/') ? path+'index.html' : path, html));

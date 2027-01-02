@@ -17,7 +17,7 @@ function basket({place, cart}) {
   const k = 480/780, left = 664, top = 52, size = Math.min(112, Math.floor(588/units(place+'에서'))), taken = [], [buy, borrow] = cart.low;
   const tags = cart.tags.map(({hit, name, note}) => {
     const font = Math.min(30, 232/units(name)), w = Math.max(units(name)*font, units(note)*25)+48, t = 88, [, y0, , y1] = hit.line.box;
-    const y = spot(hit, cart.lines, taken, 780, (w-32)/k, t/k), x = 1176-w; taken.push(y);
+    const y = spot(hit, cart.lines, taken, 780, (w-32)/k, t/k), x = 1176-w;
     return `<rect x="${left+hit.x0*k-3}" y="${top+y0*k}" width="${(hit.x1-hit.x0)*k+6}" height="${(y1-y0)*k}" fill="#ffe27a" style="mix-blend-mode:multiply"/>
 <path transform="translate(${x} ${top+y*k})" fill="#ffd84a" stroke="#274635" stroke-width="5" paint-order="stroke" d="M16 0H${w}V${t}H16L0 ${t-16}V16Z"/><text x="${x+26}" y="${top+y*k+39}" font-size="${font}">${esc(name)}</text><text x="${x+26}" y="${top+y*k+72}" font-size="25">${esc(note)}</text>`;
   }).join('\n');

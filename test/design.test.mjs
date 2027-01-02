@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { build, loadFixture } from '../src/build.mjs';
+import { build, lean, loadFixture } from '../src/build.mjs';
 import { groups } from '../src/fonts.mjs';
 import { cards } from './cards.mjs';
 
@@ -32,9 +32,9 @@ test('작은 글자와 큰 글자 모두 배경과의 명암비가 4.5 대 1을 
   for (const [,ink] of plain) assert.ok(check(ink, named('wall')),ink);
 });
 
-test('site의 자바스크립트가 압축 전 40KB 이내입니다',async()=>{
+test('보내는 자바스크립트가 압축 전 40KB 이내입니다',async()=>{
   let bytes=0;
-  for (const f of await readdir('site')) if(f.endsWith('.js')) bytes+=(await stat('site/'+f)).size;
+  for (const f of await readdir('site')) if(f.endsWith('.js')) bytes+=Buffer.byteLength(lean(await readFile('site/'+f,'utf8')));
   assert.ok(bytes<=40000);
 });
 

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { find, findInLines, said, slip, spot, sum } from '../site/match.js';
+import { runInNewContext } from 'node:vm';
+import { beside, find, findInLines, said, slip, spot, sum } from '../site/match.js';
 import { wonOf } from '../src/toy-pages.mjs';
 
 // 이름표의 모양은 누리집의 names.json과 같습니다.
@@ -53,15 +54,45 @@ test('가게의 찾기 화면에서 찾기 칸과 상자 그림의 이름을 빼
 });
 test('표는 값과 다른 표를 가리지 않는 높이에 놓습니다', () => {
   const at = (text, x0, y0, x1) => ({ text, box:[x0, y0, x1, y0+30] }), name = at('할리갈리 보드게임', 300, 100, 700), price = at('18,000원', 300, 150, 600), h = { line:name };
-  const y = spot(h, [name, price], [], 780, 400, 100);
+  const taken = [], y = spot(h, [name, price], taken, 780, 400, 100);
   assert.ok(y >= 180 || y+100 <= 150, '값을 가리지 않습니다 '+y);
-  const next = spot(h, [name, price], [y], 780, 400, 100);
+  const next = spot(h, [name, price], taken, 780, 400, 100);
   assert.ok(Math.abs(next-y) > 60, '앞의 표와 겹치지 않습니다 '+next);
   assert.ok(Math.abs(spot({ line:at('할리갈리', 20, 100, 200) }, [at('할리갈리', 20, 100, 200)], [], 780, 400, 100)-136) < 10, '비어 있으면 이름 바로 아래입니다');
 });
+test('오른쪽 끝에 적힌 값을 잇고, 나란히 놓인 상품은 저마다의 칸에 표를 붙입니다', () => {
+  const at = (text, x, y, tall = 40) => ({ text, box:[x, y, x+text.length*20, y+tall] });
+  const list = [at('할리갈리', 220, 190), at('9,900원', 620, 310), at('텀블링 몽키', 220, 430), at('28,500원', 620, 550), at('유아 식판', 220, 670), at('13,500원', 620, 790)];
+  assert.deepEqual(findInLines(list, names).map(h => h.price), [9900, 28500]);
+  const row = [at('상품정보', 230, 170), at('상품금액', 1030, 170), at('할리갈리', 310, 240), at('17,000원', 1020, 242), at('3,000원', 1200, 242), at('텀블링 몽키', 310, 560), at('19,500원', 1020, 562), at('총 주문금액 36,500원', 620, 670)];
+  assert.deepEqual(findInLines(row, names).map(h => h.price), [17000, 19500], '가까운 칸의 값을 쓰고 모두 더한 값은 쓰지 않습니다');
+  const grid = [at('할리갈리', 20, 400), at('텀블링 몽키', 400, 402), at('15,000원', 20, 450), at('12,000원', 400, 452)], [a, b] = findInLines(grid, names), taken = [];
+  const [ya, yb] = [a, b].map(h => spot(h, grid, taken, 780, 330, 100));
+  assert.ok(ya+100 <= 410 && yb+100 <= 412, '이름 위의 그림에 붙습니다 '+[ya, yb]);
+  assert.ok(taken[0][2] < 400 && taken[1][0] >= 400, '칸을 넘지 않습니다');
+  const taken2 = []; spot(beside(findInLines(row, names)[0], 200), row, taken2, 1440, 200, 30);
+  assert.ok(taken2[0][0] > 390 && taken2[0][2] < 700, '넓은 화면에서는 이름 바로 오른쪽입니다');
+});
+test('배송비, 할인액, 달마다 내는 돈, 하나의 값은 쓰지 않고 만 원과 ₩로 적은 값은 읽습니다', () => {
+  const price = (...texts) => findInLines([row('할리갈리', 0), ...texts.map((t, i) => row(t, 40+i*32))], names)[0].price;
+  for (const [texts, n] of [[['28,000원', '즉시할인 8,200원', '29%19,800원'], 19800], [['33,000원', '무이자10개월 월3,300원'], 33000], [['29,800원', '개당 약 14,900원'], 29800], [['16,500원', '일반배송 +3,000원'], 16500], [['34,000원', '카드 혜택가30,600원'], 34000],
+    [['29,500원 (쿠폰 적용 시 26,500원)'], 29500], [['2만 5,000원'], 25000], [['약 1만 5천 원'], 15000], [['#19,800'], 19800], [['20,000원 로켓배송'], 20000]]) assert.equal(price(...texts), n, texts.join(' / '));
+});
+test('괄호와 영문이 끼거나 붙여 쓴 이름은 찾고, 딸린 물건과 다음 상품의 값은 잇지 않습니다', () => {
+  const jr = { ...names, toys:{ ...names.toys, jr:{ name:'할리갈리 주니어', at:[] } }, seek:[...names.seek, ['jr', '할리갈리주니어', 'same']] };
+  assert.deepEqual(find('할리갈리(Halli Galli) 주니어 보드게임', jr, true).map(h => [h.key, h.start, h.end]), [['jr', 0, 21]]);
+  assert.deepEqual(keys('하스브로원목젠가클래식', true), ['jenga']);
+  assert.deepEqual(keys('우리집젠가', true), []);
+  const at = texts => findInLines(texts.map(([t, y]) => row(t, y)), names).map(h => [h.key, h.price]);
+  assert.deepEqual(at([['할리갈리 호환 교체용 종', 0], ['4,500원', 50]]), []);
+  assert.deepEqual(at([['할리갈리', 0], ['일시품절', 40], ['유아 식판 흡착', 180], ['13,500원', 225]]), [['halli', undefined]], '다음 상품의 값을 가져오지 않습니다');
+  const more = { ...names, more:{ 걸음마학습기:[1], 브이텍걸음마학습기한영버전:[0] } };
+  assert.deepEqual(['muan', 'seoul'].map(a => find('브이텍 걸음마 학습기 한영버전', more, true, a).map(h => h.name)), [['걸음마학습기'], ['브이텍걸음마학습기한영버전']], '이 동네에 있는 이름을 먼저 씁니다');
+});
 test('이 동네 목록에 있는 이름에만 표를 붙이고, 판이 다르면 그렇게 적습니다', () => {
   const hit = key => ({ key, how:'same', index:0 });
-  assert.deepEqual(slip(hit('halli'), names, 'muan'), { lib:1, name:'무안군 장난감도서관', note:'목록에 2개', href:'/halli/muan/', sure:true });
+  assert.deepEqual(slip(hit('halli'), names, 'muan'), { lib:1, name:'무안군 장난감도서관', note:'목록에 2개, AI 5곳 추천', href:'/halli/muan/', sure:true });
+  assert.equal(slip(hit('monkey'), names, 'muan').note, '목록에 3개, AI 1곳 말함', '이름만 나온 답은 추천이라고 적지 않습니다');
   assert.equal(slip(hit('halli'), names, 'seoul'), undefined);
   assert.equal(slip(hit('jenga'), names, 'seoul').note, '다른 판일 수 있음');
   assert.equal(slip({ name:'뽀로로코딩컴퓨터', index:0 }, names, 'muan').href, 'https://b.test/');
@@ -73,6 +104,11 @@ test('찾은 이름마다 추천한 AI의 수와 GenRank.com의 그 질문을 �
     ['텀블링 몽키', '12월 27일에 AI 1곳이 말함', '/monkey/seoul/', 'https://www.genrank.com/ko-kr/q/family'],
     ['할리갈리', 'AI 5곳이 추천, 무안군에 있음', '/halli/', 'https://www.genrank.com/ko-kr/q/five-games']]);
 });
+// 이 프로그램은 쓰는 양과 상관없이 잡을 수 있는 가장 큰 메모리를 먼저 잡습니다. 4GB이면 메모리가 적은 전화기에서 켜지지 않습니다.
+test('글자 읽는 프로그램이 메모리를 1GB까지만 잡습니다', async () => {
+  const sizes = [...(await readFile('site/read/ort-wasm-simd-threaded.mjs', 'utf8')).matchAll(/new WebAssembly\.Memory\(\{initial:\d+,maximum:(\d+)/g)].map(m => m[1]*65536);
+  assert.equal(Math.max(...sizes), 2**30);
+});
 test('보기 장바구니의 줄마다 글자의 자리가 있고 값이 다섯 넘게 있습니다', async () => {
   const { lines, w, h } = JSON.parse(await readFile('site/cart-sample.json', 'utf8'));
   assert.ok(w && h && lines.every(l => l.at.length === [...l.text].length && l.box[2] <= w && l.box[3] <= h), '줄마다 글자의 자리가 있습니다');
@@ -81,4 +117,83 @@ test('보기 장바구니의 줄마다 글자의 자리가 있고 값이 다섯 
 
 test('링크를 보낼 때 보이는 그림에도 그 동네의 표가 붙고, 한 해 내는 돈이 사는 값보다 적을 때만 값을 적습니다', () => {
   assert.deepEqual(['연회비 2만 원', '연회비 1만 5천 원', '가입비 1만 원, 장난감 하나에 500원', '무료', '물건값의 1~3%'].map(wonOf), [20000, 15000, 10000, 0, 0]);
+});
+
+// 30초 무응답 받기 제한의 경계 조건을 확인합니다.
+test('읽는 프로그램 받기는 30초 동안 한 바이트도 오지 않으면 멈추고, 조금씩 오고 있으면 기다립니다', async t => {
+  const { IDLE, watch } = await import('../site/read/reader.js');
+  assert.equal(IDLE, 30000);
+  t.mock.timers.enable({ apis:['setTimeout'] });
+  const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+  // 응답 자체가 30초 동안 오지 않으면 요청을 끊고 실패합니다.
+  let aborted = false;
+  t.mock.method(globalThis, 'fetch', (_url, { signal }) => new Promise((_ok, no) => {
+    signal.addEventListener('abort', () => { aborted = true; no(Error('aborted')); });
+  }));
+  const w1 = watch();
+  const p1 = w1.get('https://example.test/a').catch(e => e);
+  t.mock.timers.tick(29999); await flush();
+  assert.equal(aborted, false);
+  t.mock.timers.tick(1); await flush();
+  assert.equal(aborted, true);
+  assert.ok((await p1) instanceof Error);
+  w1.clear();
+
+  // 빈 조각만 오고 바이트가 늘지 않아도 30초 뒤에 멈춥니다.
+  let ctrl, aborted2 = false;
+  t.mock.method(globalThis, 'fetch', (_url, { signal }) => {
+    signal.addEventListener('abort', () => { aborted2 = true; });
+    return Promise.resolve(new Response(new ReadableStream({ start(c) { ctrl = c; } })));
+  });
+  const w2 = watch();
+  const p2 = w2.get('https://example.test/b').catch(e => e);
+  await flush();
+  ctrl.enqueue(new Uint8Array(0));
+  t.mock.timers.tick(15000); await flush();
+  ctrl.enqueue(new Uint8Array(0));
+  t.mock.timers.tick(15000); await flush();
+  assert.equal(aborted2, true);
+  assert.ok((await p2) instanceof Error);
+  w2.clear();
+
+  // 20초마다 한 바이트씩 60초 동안 와도 끝까지 기다립니다.
+  let ctrl3;
+  t.mock.method(globalThis, 'fetch', () => Promise.resolve(new Response(new ReadableStream({ start(c) { ctrl3 = c; } }))));
+  const w3 = watch(), got = [];
+  const p3 = w3.get('https://example.test/c', n => got.push(n));
+  await flush();
+  for (const byte of [65, 66, 67]) {
+    t.mock.timers.tick(20000); await flush();
+    ctrl3.enqueue(new Uint8Array([byte])); await flush();
+  }
+  ctrl3.close();
+  const blob = await p3;
+  w3.clear();
+  assert.equal(await blob.text(), 'ABC');
+  assert.deepEqual(got, [1, 1, 1]);
+});
+
+// /else/에서 sessionStorage에 담긴 이름으로 물어볼 말과 복사 단추를 바꾸고 한 번 쓴 뒤 지웁니다.
+test('그 밖의 동네 쪽은 담은 이름으로 물어볼 말과 복사 단추를 바꾸고, 한 번 쓴 뒤 지웁니다', async () => {
+  const toy = await readFile('site/toy.js', 'utf8');
+  const openElse = stored => {
+    const words = { textContent:'원래 물어볼 말' }, copy = { dataset:{ copy:'원래 물어볼 말' }, hidden:true, addEventListener() {} };
+    words.nextElementSibling = copy;
+    const bag = new Map(stored === undefined ? [] : [['ask', stored]]);
+    const sessionStorage = { getItem:k => bag.has(k) ? bag.get(k) : null, removeItem:k => bag.delete(k) };
+    const document = {
+      querySelectorAll:s => s === '[data-copy]' ? [copy] : [],
+      querySelector:s => s === 'header a' ? { href:'https://example.test/' } : s === '.ringing .words' ? words : s === '.ringing [data-copy]' ? copy : null,
+      createElement:() => ({})
+    };
+    runInNewContext(toy, { document, location:{ origin:'https://example.test', pathname:'/else/', href:'https://example.test/else/' },
+      localStorage:{ getItem:() => null, setItem() {} }, sessionStorage, addEventListener() {}, dispatchEvent:() => true });
+    return { text:words.textContent, copy:copy.dataset.copy, left:bag.has('ask') };
+  };
+  const one = '할리갈리 있나요? 회원 가입은 어떻게 하나요?', two = '할리갈리, 도블 가운데 지금 빌릴 수 있는 것이 있나요? 회원 가입은 어떻게 하나요?';
+  assert.deepEqual(openElse('["할리갈리"]'), { text:one, copy:one, left:false });
+  assert.deepEqual(openElse('["할리갈리","도블"]'), { text:two, copy:two, left:false });
+  assert.deepEqual(openElse(JSON.stringify([])), { text:'원래 물어볼 말', copy:'원래 물어볼 말', left:false }, '찾은 것이 없으면 원래 글을 둡니다');
+  assert.deepEqual(openElse('{broken'), { text:'원래 물어볼 말', copy:'원래 물어볼 말', left:false }, '깨진 값도 지우고 원래 글을 둡니다');
+  assert.deepEqual(openElse(undefined), { text:'원래 물어볼 말', copy:'원래 물어볼 말', left:false });
 });
