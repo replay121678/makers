@@ -96,7 +96,7 @@ async function compare(pages) {
   return {count,worst};
 }
 
-test('132장에 찍힌 물건, 동네, 대여처 수와 장바구니 그림의 값이 네모가 아닌 Gothic A1 800의 글자 모양과 맞습니다',async t=>{
+test('157장에 찍힌 물건, 동네, 대여처 수와 장바구니 그림의 값이 네모가 아닌 Gothic A1 800의 글자 모양과 맞습니다',async t=>{
   const data=await folder(t), out=join(data,'site');
   const {files}=await build({source:await loadFixture(),data,out,url:'https://example.test',log(){}});
   const images=[];
@@ -106,7 +106,7 @@ test('132장에 찍힌 물건, 동네, 대여처 수와 장바구니 그림의 �
     const cart=/ 사기 전에, (.+에서) 빌려요\. (?:(새로 사면 [\d,]+원), (.+)|(AI가 추천한 장난감) (\d+가지가 있습니다))$/.exec(alt);
     images.push(cart ? [url,['사기 전에',cart[1],'빌려요',cart[2]??cart[4],cart[3]??cart[5]],true] : [url,alt.split(/, |\. /)]);
   }
-  assert.equal(images.length,132);
+  assert.equal(images.length,157);
   await copyFile(join('design/fonts',font),join(out,font));
   await writeFile(join(out,'compare.html'),`<!doctype html><meta charset="utf-8"><script>
     (${compare})(${JSON.stringify({images,font})}).then(r=>window.result=r,e=>window.error=String(e))
@@ -123,7 +123,7 @@ test('132장에 찍힌 물건, 동네, 대여처 수와 장바구니 그림의 �
   const result=await browser.evaluate('window.result');
   const carts=images.filter(i=>i[2]);
   assert.ok(carts.length>=10,'첫 화면과 동네 쪽은 장바구니 그림을 씁니다');
-  assert.equal(result.count,396+carts.length*2);
+  assert.equal(result.count,471+carts.length*2);
   assert.ok(result.worst<0.30);
   console.log('글자 모양 대조',result);
 });
@@ -168,13 +168,13 @@ test('캐시의 PNG 한 장이 깨지면 그 한 장만 다시 그립니다',asy
   const make=()=>build({source,data,out,log(){}});
   const first=await make();
   const dir=join(data,'og'), cached=await readdir(dir);
-  assert.equal(cached.length,132);
+  assert.equal(cached.length,157);
   const file=join(dir,cached[0]), before=await readFile(file);
   const bad=Buffer.from(before);
   bad[bad.indexOf('IDAT')+5]^=1;
   await writeFile(file,bad);
   const next=await make();
-  assert.deepEqual(next.art,{rendered:1,reused:131});
+  assert.deepEqual(next.art,{rendered:1,reused:156});
   assert.equal(next.written,0);
   assert.deepEqual(await readFile(file),before);
   for(const [path,png] of first.files) if(path.endsWith('.png')) assert.deepEqual(next.files.get(path),png);

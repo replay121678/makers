@@ -1,5 +1,6 @@
 {
   "run": 316, "runYear": 2026, "runSrc": "15180982",
+  "towns": {"경기 수원시":"suwon","경기 양주시":"yangju","경북 경산시":"gyeongsan","경북 경주시":"gyeongju","경북 고령군":"goryeong","경북 구미시":"gumi","경북 김천시":"gimcheon","경북 문경시":"mungyeong","경북 상주시":"sangju","경북 안동시":"andong","경북 영덕군":"yeongdeok","경북 영양군":"yeongyang","경북 영주시":"yeongju","경북 영천시":"yeongcheon","경북 예천군":"yecheon","경북 울릉군":"ulleung","경북 칠곡군":"chilgok","경북 포항시":"pohang","광주 남구":"gwangju-nam","인천 계양구":"incheon-gyeyang","인천 남동구":"incheon-namdong","대전 유성구":"daejeon-yuseong","대전 서구":"daejeon-seo","서울 양천구":"seoul-yangcheon","전남 광양시":"gwangyang"},
   "places": [
     {"area":"경기 수원시","name":"장난감도서관 정자점","addr":"경기도 수원시 장안구 송정로24번길 47","tel":"031-255-5614","src":"15127372","date":"2026-11-20"},
     {"area":"경기 수원시","name":"장난감도서관 권선휴점","addr":"경기도 수원시 권선구 동수원로224번길 10","tel":"031-233-5031","src":"15127372","date":"2026-11-20"},

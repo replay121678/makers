@@ -33,7 +33,7 @@ function open({ now = '2026-12-31T15:30Z', days = '14', open = '23456', plans = 
   };
   const localStorage = {getItem:k => k === 'plans' ? json : null, setItem(k,v) { if (k === 'plans') json = v; }};
   runInNewContext(script, {document, localStorage, Date:Clock, location:{pathname,href:home+pathname.slice(5)},
-    Blob:class { constructor([text]) { files.push(text); } }, URL:{createObjectURL:() => 'blob:test'}});
+    Blob:class { constructor([text]) { files.push(text); } }, URL:{createObjectURL:() => 'blob:test'}, addEventListener() {}});
   return { input, put, note, notes, files, late, read:() => JSON.parse(json),
     set(day) { input.value = day; input.fire('input'); }, tomorrow() { time += 864e5; } };
 }

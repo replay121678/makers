@@ -228,11 +228,14 @@ test('첫 장면은 한 질문의 답에서 가장 많은 AI가 추천한 것이
 });
 
 test('목록이 없는 동네에는 전화번호를 모두 싣고, 이미 선반이 있는 동네나 장난감을 빌려주지 않는 곳은 넣지 않습니다', () => {
-  const html = draw(toyCases([week('2027-01-03', ['할리갈리'])], lists)).get('/else/');
+  const pages = draw(toyCases([week('2027-01-03', ['할리갈리'])], lists)), html = pages.get('/else/');
+  assert.equal(new Set(Object.values(near.towns)).size, new Set(near.places.map(p => p.area)).size, '동네마다 주소가 하나씩 있습니다');
   assert.ok(near.places.length > 50);
   for (const p of near.places) {
     assert.match(p.tel, /^0\d{1,2}-\d{3,4}-\d{4}$/, p.name);
-    assert.ok(html.includes(`<a href="tel:${p.tel}">${p.tel}</a>`), p.name);
+    assert.ok(html.includes(`<a href="tel:${p.tel}" aria-label="${esc(p.name)} ${p.tel}">${p.tel}</a>`), p.name);
+    const own = pages.get(`/else/${near.towns[p.area]}/`);
+    assert.ok(own.includes(`<a href="tel:${p.tel}" aria-label="${esc(p.name)} ${p.tel}">${p.tel}</a>`) && own.includes(p.area), p.area);
     assert.ok(!areas.some(a => a.name.replace('서울 ', '') === p.area.split(' ').at(-1)), p.area);
     assert.doesNotMatch(p.name, /출산|공사/);
     assert.equal(html.split(p.find ? esc(p.find) : 'https://www.data.go.kr/data/'+p.src+'/').length > (p.find ? 2 : 1), true, p.name);
@@ -334,7 +337,7 @@ test('두 질문에서 같은 수가 추천한 장난감에는 초등학생을 �
     answer(toyQuestions.five, '2027-01-03', ['징고']),
     answer(toyQuestions.family, '2027-01-03', ['상어 아일랜드']),
     answer(toyQuestions.sound, '2027-01-03', ['튤립 사운드북']),
-  ], '2027-01-03')], lists), names = tableOf({...show, libraries, week:'2027-01-03'}), slug = key => names.asks[names.toys[key].ai[1]][0];
+  ], '2027-01-03')], lists), names = tableOf({...show, libraries, near, week:'2027-01-03'}), slug = key => names.asks[names.toys[key].ai[1]][0];
   assert.equal(names.toys.shark.ai[0], 1);
   assert.equal(slug('shark'), toyQuestions.family);
   assert.equal(slug('monkey'), toyQuestions.school);

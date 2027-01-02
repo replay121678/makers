@@ -24,7 +24,7 @@ async function make(t,source,options={}) {
 test('시험 자료로 장난감 선반과 서울시와 동네 11개, 장난감 18개, 공구와 캠핑 용품 8개를 만들고 404에서 동네로 이어집니다',async t=>{
   const {files,pages,out}=await make(t,await loadFixture());
   // 첫 화면, 서울시와 동네 11, 장난감 18과 그 동네 59, 질문 4와 200가지, 그 밖의 동네, 찾은 방법, 공구 첫 화면, 공구 8과 그 동네 26, 오류 화면입니다.
-  assert.equal(pages.length,1+12+18+59+5+1+1+1+8+26+1);
+  assert.equal(pages.length,1+12+18+59+5+1+25+1+1+8+26+1);
   for(const p of ['/index.html','/404.html',"/names.json","/js/cart.js","/js/match.js","/img/cart.webp","/read/reader.js","/read/find.onnx.gz","/read/LICENSES.txt",'/sitemap.xml','/robots.txt','/_headers','/borrow.css','/js/borrow.js','/toy.css','/js/toy.js','/icon.svg']) assert.ok(files.has(p),p);
   for(const [p,h] of pages) assert.ok(h.includes('시험 자료'),p);
   assert.match(files.get('/index.html'),/<title>사기 전에 빌리기 \| 장바구니를 캡처하면 빌릴 수 있는 장난감을 찾아 줍니다<\/title>/);

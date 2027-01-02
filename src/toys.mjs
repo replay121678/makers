@@ -276,6 +276,7 @@ export function toyCases([now, ...before], { found, left, totals, looked, more }
 }
 
 // 브라우저가 캡처에서 이름을 맞출 때 쓰는 표입니다. 빌리는 곳은 libs의 차례로 적습니다.
+export const callTowns = near => [...Map.groupBy(near.places, p => p.area)].filter(([name]) => near.towns[name]).map(([name, places]) => ({ slug:near.towns[name], name, places }));
 export function nameTable({ cases, more, libraries, looked }) {
   const at = new Map(libraries.map((l, i) => [l.area+'|'+l.at, i])), on = new Set(cases.map(c => c.key));
   const toys = Object.fromEntries(cases.map(c => [c.key, { name:c.name, at:libraries.flatMap((l, i) => {

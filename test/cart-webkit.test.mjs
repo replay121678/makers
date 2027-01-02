@@ -120,14 +120,39 @@ test('첫 화면에서 보기 장바구니를 읽으면 표가 붙고, 동네를
   await pick('서울시');
   const back = await run("({scene:document.querySelector('.one.scene').offsetHeight,room:document.querySelector('.room').offsetHeight,jump:document.querySelector('.elsewhere')?.offsetHeight??0})");
   assert.ok(back.scene > 0 && back.room > 0 && back.jump === 0, '처음 동네로 돌아오면 아래 부분이 다시 보입니다');
-  // 캡처를 넣은 뒤 「그 밖의 동네」를 고르면 이 동네에 없는 이름(할리갈리)까지 모두 담아 /else/의 말과 복사 단추를 바꿉니다.
+  // 전화로 물어볼 동네를 고르면 쪽을 옮기지 않고, 이 동네에 없는 이름(할리갈리)까지 물어볼 말에 담습니다.
   assert.ok(!before.slips.some(p => p.includes('/halli/')), '서울시에는 할리갈리 표가 없습니다');
+  const dial = () => run("({path:location.pathname,h1:document.querySelector('.cart h1').textContent,words:document.querySelector('.dial .words')?.textContent,copy:document.querySelector('.dial [data-copy]')?.dataset.copy,tels:document.querySelectorAll('.dial li a[href^=\"tel:\"]').length,shown:document.querySelector('.dial').offsetHeight>0,save:document.querySelector('.save').hidden,jump:document.querySelector('.elsewhere').offsetHeight&&new URL(document.querySelector('.elsewhere a').href).pathname,town:localStorage.getItem('town'),over:document.documentElement.scrollWidth-innerWidth})");
+  await pick('경기 수원시');
+  const ask = '튤립 사운드북, 할리갈리, 상어 아일랜드 가운데 지금 빌릴 수 있는 것이 있나요? 회원 가입은 어떻게 하나요?', call = await dial();
+  assert.match(call.h1, /빌릴 수 있는지 물어볼 말을 드립니다$/);
+  assert.deepEqual({ ...call, h1:0 }, { path:'/sub/', h1:0, words:ask, copy:ask, tels:9, shown:true, save:true, jump:0, town:'서울시', over:0 }, '저장할 표는 없고 동네를 기억하지도 않습니다');
+  assert.deepEqual(await run("[...document.querySelectorAll('.slip')].map(a=>[a.className,a.getAttribute('href'),a.target])"), Array(3).fill(['slip ask', '#call', '']));
+  await run("document.querySelector('.slip').click(),true");
+  assert.deepEqual(await run("[location.hash,document.querySelector('.cart select').selectedOptions[0].text]"), ['', '경기 수원시'], '흰 표를 눌러도 고른 동네가 그대로입니다');
   await pick('그 밖의 동네');
-  await until("location.pathname==='/sub/else/' && document.readyState==='complete' && !document.querySelector('[data-copy][hidden]')");
-  const wantElse = '튤립 사운드북, 할리갈리, 상어 아일랜드 가운데 지금 빌릴 수 있는 것이 있나요? 회원 가입은 어떻게 하나요?';
-  assert.deepEqual(await run("[document.querySelector('.words').textContent,document.querySelector('[data-copy]').dataset.copy,sessionStorage.getItem('ask')]"), [wantElse, wantElse, null]);
-  await b.open(url+'else/', { width:390, height:844, ready:"document.readyState==='complete' && !document.querySelector('[data-copy][hidden]')" });
-  assert.notEqual(await run("document.querySelector('.words').textContent"), wantElse, '담긴 것은 한 번 쓰고 지웁니다');
+  const any = await dial();
+  assert.deepEqual([any.path, any.words, any.tels, any.jump], ['/sub/', ask, 0, 0]);
+  await pick('무안군');
+  const list = await dial();
+  assert.deepEqual([list.shown, list.jump, /노란 표가 붙습니다$/.test(list.h1), (await now()).slips.every(p => p.endsWith('/muan/'))], [false, '/sub/muan/', true, true], '목록이 있는 동네로 돌아오면 노란 표가 붙습니다');
+  // 주소로 바로 와도 보기 장바구니에 물어볼 말이 있고, 첫 화면은 이 동네로 넘기지 않습니다.
+  await run("localStorage.clear(),true");
+  await b.open(url+'else/suwon/', { width:390, height:844, ready });
+  assert.equal(await run("document.querySelector('.dial .words').textContent"), ask);
+  assert.equal(await run("localStorage.getItem('town')"), null);
+  // 새 그림을 읽는 동안에는 앞 그림의 물어볼 말을 숨기고, 다 읽으면 다시 적습니다.
+  await run("document.querySelector('.dial .words').textContent='앞의 말',true");
+  await put('/sub/img/cart.webp');
+  await until("document.querySelector('.dial').hidden && !!document.querySelector('.reading')");
+  // 읽는 도중에 동네를 바꿔도 쪽을 옮기지 않아 넣은 그림이 남고, 끝나면 새 동네의 것을 보여 줍니다.
+  await pick('경기 양주시');
+  await until("!document.querySelector('.reading') && !document.querySelector('.dial').hidden");
+  assert.deepEqual(await run("[location.pathname,document.querySelector('.dial .words').textContent,document.querySelectorAll('.dial li').length,/공공데이터포털 2026-08-05/.test(document.querySelector('.dial').textContent)]"), ['/sub/else/suwon/', ask, 3, true]);
+  // 앞서 고른 깨진 그림이 늦게 실패해도 그 뒤에 넣은 글의 결과를 덮지 않고, 빈 글을 붙여도 결과가 그대로입니다.
+  await run("(()=>{const old=HTMLImageElement.prototype.decode;HTMLImageElement.prototype.decode=()=>new Promise((_,no)=>setTimeout(no,300));const d=new DataTransfer();d.items.add(new File(['x'],'a.png',{type:'image/png'}));const i=document.querySelector('.go input');i.files=d.files;i.dispatchEvent(new Event('change'));HTMLImageElement.prototype.decode=old;const w=document.querySelector('.cart textarea');document.querySelector('.write').click();w.value='도블';document.querySelector('.cart form').requestSubmit();w.value='';w.dispatchEvent(new Event('paste',{bubbles:true}));return true})()");
+  await new Promise(ok => setTimeout(ok, 600));
+  assert.deepEqual(await run("[document.querySelector('.total').textContent,document.querySelector('.dial .words').textContent]"), ['한 가지를 전화로 물어보세요', '도블 지금 빌릴 수 있나요? 회원 가입은 어떻게 하나요?']);
 
   // 글을 붙여 넣은 뒤에도 동네 바꾸기와 그 밖의 동네 옮겨 가기가 이어지고, 화면이 튀지 않습니다.
   await run("localStorage.clear(),true");
@@ -145,10 +170,9 @@ test('첫 화면에서 보기 장바구니를 읽으면 표가 붙고, 동네를
   assert.deepEqual(await run("[document.querySelector('.paper').textContent,document.querySelectorAll('.paper b').length,document.querySelector('.paper a').textContent]"), ['1. 할리갈리 <b>좋아요</b>', 0, '할리갈리']);
   assert.equal((await now()).over, 0);
   await pick('그 밖의 동네');
-  await until("location.pathname==='/sub/else/' && document.readyState==='complete' && !document.querySelector('[data-copy][hidden]')");
-  const oneElse = '할리갈리 있나요? 회원 가입은 어떻게 하나요?';
-  assert.deepEqual(await run("[document.querySelector('.words').textContent,document.querySelector('[data-copy]').dataset.copy]"), [oneElse, oneElse]);
-  // 이름이 여섯 개를 넘으면 여섯 개까지만 담고, 동네 바꾸기 링크를 누르면 새 동네 쪽으로 이동합니다.
+  const oneElse = '할리갈리 지금 빌릴 수 있나요? 회원 가입은 어떻게 하나요?';
+  assert.deepEqual(await run("[document.querySelector('.words').textContent,document.querySelector('[data-copy]').dataset.copy,document.querySelector('.paper a').className]"), [oneElse, oneElse, 'same ask']);
+  // 이름을 모두 담고, 동네 바꾸기 링크를 누르면 새 동네 쪽으로 이동합니다.
   await run("localStorage.clear(),true");
   await open({ width:1280, height:800 });
   const seven = '할리갈리 도블 루핑루이 상어 아일랜드 치킨차차 펭귄 얼음 깨기 꼬치의 달인';
@@ -163,16 +187,14 @@ test('첫 화면에서 보기 장바구니를 읽으면 표가 붙고, 동네를
   await run(`(()=>{document.querySelector('.write').click();document.querySelector('.cart textarea').value=${JSON.stringify(seven)};document.querySelector('.cart form').requestSubmit();return true})()`);
   await until("document.querySelectorAll('.paper a').length>=1");
   await pick('그 밖의 동네');
-  await until("location.pathname==='/sub/else/' && document.readyState==='complete' && !document.querySelector('[data-copy][hidden]')");
-  assert.equal(await run("document.querySelector('.words').textContent"), '할리갈리, 도블, 루핑루이, 상어 아일랜드, 치킨차차, 펭귄 얼음 깨기 가운데 지금 빌릴 수 있는 것이 있나요? 회원 가입은 어떻게 하나요?');
-  // 찾은 이름이 없으면 /else/의 원래 글을 그대로 둡니다.
+  assert.equal(await run("document.querySelector('.words').textContent"), '할리갈리, 도블, 루핑루이, 상어 아일랜드, 치킨차차, 펭귄 얼음 깨기, 꼬치의 달인 가운데 지금 빌릴 수 있는 것이 있나요? 회원 가입은 어떻게 하나요?');
+  // 찾은 이름이 없으면 이름 없이 물어볼 말을 드립니다.
   await run("localStorage.clear(),true");
   await open();
   await run("(()=>{document.querySelector('.write').click();document.querySelector('.cart textarea').value='장난감 이름이 없는 글';document.querySelector('.cart form').requestSubmit();return true})()");
   await until("/찾지 못했습니다/.test(document.querySelector('.total').textContent)");
   await pick('그 밖의 동네');
-  await until("location.pathname==='/sub/else/' && document.readyState==='complete' && !document.querySelector('[data-copy][hidden]')");
-  assert.match(await run("document.querySelector('.words').textContent"), /가운데 지금 빌릴 수 있는 것이 있나요\?/);
+  assert.match(await run("document.querySelector('.words').textContent"), /^지금 빌릴 수 있는 장난감이 있나요\?/);
 
   // 그림이 아닌 파일을 넣으면 무엇을 고를지 알립니다.
   await open();

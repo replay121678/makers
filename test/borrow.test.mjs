@@ -111,8 +111,8 @@ test('모든 쪽의 정적 본문, 링크, 공유 그림, 사이트맵과 발행
   const make = () => build({source,data,out:join(data,'site'),url,faces:false,log(){}});
   const {files,size,show,art} = await make();
   const pages = [...files.keys()].filter(p=>p.endsWith('/index.html'));
-  assert.equal(pages.length,132);
-  assert.deepEqual(art,{rendered:132,reused:0},'쪽마다 다른 공유 그림을 그립니다');
+  assert.equal(pages.length,157);
+  assert.deepEqual(art,{rendered:157,reused:0},'쪽마다 다른 공유 그림을 그립니다');
   const tool = new RegExp('^/(tools|'+Object.keys(questions).join('|')+')/');
   assert.equal(size.bytes,[...files.values()].reduce((sum,body)=>sum+Buffer.byteLength(body),0));
   for (const path of pages) assert.equal(await readFile(join(data,'site',path),'utf8'),files.get(path));
@@ -143,7 +143,7 @@ test('모든 쪽의 정적 본문, 링크, 공유 그림, 사이트맵과 발행
     const alt = h.match(/<meta property="og:image:alt" content="([^"]+)">/)[1];
     if (tool.test(p)) assert.equal(alt,heading+'. '+(p==='/tools/index.html' ? '8개 동네 · 117곳' : '대여처 '+count+'곳'),p);
     else if (count) assert.equal(alt,heading.replace('에서 빌려 보세요','에서 빌려요')+'. 대여처 '+count+'곳',p);
-    else assert.match(alt,/^.+ 사기 전에, .+에서 빌려요\. (새로 사면 [\d,]+원, 빌리면 .+|AI가 추천한 장난감 \d+가지가 있습니다|(\d+가지 중 )?\d+가지|\d+개 동네 · \d+곳)$/,p);
+    else assert.match(alt,/^.+ 사기 전에, .+에서 빌려요\. (새로 사면 [\d,]+원, 빌리면 .+|AI가 추천한 장난감 \d+가지가 있습니다|(\d+가지 중 )?\d+가지|(\d+개 동네 · |대여처 )\d+곳)$/,p);
     // 설명만 다른 PNG는 같은 그림입니다. 실제 화소를 담은 IDAT끼리 비교합니다.
     const chunks=[];
     for(let at=8;at<pic.length;) {
@@ -164,7 +164,7 @@ test('모든 쪽의 정적 본문, 링크, 공유 그림, 사이트맵과 발행
       for (const s of said ?? []) assert.ok(h.includes('<b>'+s.ai+'</b>'),p+' '+s.ai);
       for (const s of said ?? []) assert.ok(show.toys[0].asked.some(q=>h.includes('https://www.genrank.com/ko-kr/q/'+q.slug)),p);
     }
-    assert.match(h,/https:\/\/(www\.data\.go\.kr\/data\/\d{7,8}\/fileData\.do|seoultoy\.or\.kr\/renew\/)/);
+    assert.match(h,/https:\/\/(www\.data\.go\.kr\/data\/\d{7,8}\/fileData\.do|seoultoy\.or\.kr\/renew\/|djscc\.kr\/front\/)/);
     assert.match(h,tool.test(p) ? /지금 남아 있는지는 전화로 확인하세요/ : /목록에 있어도 누가 빌려 갔을 수 있습니다. 가기 전에 꼭 확인하세요/);
     assert.doesNotMatch(h,/커튼봉을 달 건가요|보호 안경|겹친 제품|고장난 답|빈 답|빌리지 마세요|response_text/);
     for (const [,path] of h.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -189,7 +189,7 @@ test('모든 쪽의 정적 본문, 링크, 공유 그림, 사이트맵과 발행
   assert.match(html('beam/gwangju-seo/'),/PF610P[^]*구글 AI 개요, 챗GPT 추천/);
   const again = await make();
   assert.equal(again.written,0);
-  assert.deepEqual(again.art,{rendered:0,reused:132});
+  assert.deepEqual(again.art,{rendered:0,reused:157});
   for (const [p,body] of files) assert.deepEqual(again.files.get(p),body,p);
   delete source.weeks[0].borrowFixture;
   await assert.rejects(make(),/미완성/);

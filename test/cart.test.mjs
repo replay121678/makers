@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { runInNewContext } from 'node:vm';
-import { beside, find, findInLines, said, slip, spot, sum } from '../site/match.js';
+import { beside, find, findInLines, phrase, said, slip, spot, sum, wanted } from '../site/match.js';
 import { wonOf } from '../src/toy-pages.mjs';
 
 // 이름표의 모양은 누리집의 names.json과 같습니다.
@@ -173,27 +172,22 @@ test('읽는 프로그램 받기는 30초 동안 한 바이트도 오지 않으�
   assert.deepEqual(got, [1, 1, 1]);
 });
 
-// /else/에서 sessionStorage에 담긴 이름으로 물어볼 말과 복사 단추를 바꾸고 한 번 쓴 뒤 지웁니다.
-test('그 밖의 동네 쪽은 담은 이름으로 물어볼 말과 복사 단추를 바꾸고, 한 번 쓴 뒤 지웁니다', async () => {
-  const toy = await readFile('site/toy.js', 'utf8');
-  const openElse = stored => {
-    const words = { textContent:'원래 물어볼 말' }, copy = { dataset:{ copy:'원래 물어볼 말' }, hidden:true, addEventListener() {} };
-    words.nextElementSibling = copy;
-    const bag = new Map(stored === undefined ? [] : [['ask', stored]]);
-    const sessionStorage = { getItem:k => bag.has(k) ? bag.get(k) : null, removeItem:k => bag.delete(k) };
-    const document = {
-      querySelectorAll:s => s === '[data-copy]' ? [copy] : [],
-      querySelector:s => s === 'header a' ? { href:'https://example.test/' } : s === '.ringing .words' ? words : s === '.ringing [data-copy]' ? copy : null,
-      createElement:() => ({})
-    };
-    runInNewContext(toy, { document, location:{ origin:'https://example.test', pathname:'/else/', href:'https://example.test/else/' },
-      localStorage:{ getItem:() => null, setItem() {} }, sessionStorage, addEventListener() {}, dispatchEvent:() => true });
-    return { text:words.textContent, copy:copy.dataset.copy, left:bag.has('ask') };
-  };
-  const one = '할리갈리 있나요? 회원 가입은 어떻게 하나요?', two = '할리갈리, 도블 가운데 지금 빌릴 수 있는 것이 있나요? 회원 가입은 어떻게 하나요?';
-  assert.deepEqual(openElse('["할리갈리"]'), { text:one, copy:one, left:false });
-  assert.deepEqual(openElse('["할리갈리","도블"]'), { text:two, copy:two, left:false });
-  assert.deepEqual(openElse(JSON.stringify([])), { text:'원래 물어볼 말', copy:'원래 물어볼 말', left:false }, '찾은 것이 없으면 원래 글을 둡니다');
-  assert.deepEqual(openElse('{broken'), { text:'원래 물어볼 말', copy:'원래 물어볼 말', left:false }, '깨진 값도 지우고 원래 글을 둡니다');
-  assert.deepEqual(openElse(undefined), { text:'원래 물어볼 말', copy:'원래 물어볼 말', left:false });
+test('목록을 맞춰 보지 못한 동네에서는 읽은 이름으로 물어볼 말을 만들고 전화번호를 드립니다', () => {
+  const list = { ...names, calls:{ gana:{ many:2, html:'' }, else:{ many:0, html:'' } } };
+  const lines = [row('할리갈리 보드게임', 0), row('19,800원', 40), row('뽀로로 코딩 컴퓨터를', 400), row('30,000원', 440), row('할리갈리', 800), row('25,000원', 840)];
+  const hits = findInLines(lines, list, 'gana'), r = sum(hits, list, 'gana');
+  assert.deepEqual(hits.map(h => slip(h, list, 'gana')).map(s => [s.name, s.note, s.href, s.sure]), [['전화로 물어보기', 'AI 5곳 추천', '#call', false], ['전화로 물어보기', '다른 동네 목록에 있음', '#call', false], ['전화로 물어보기', 'AI 5곳 추천', '#call', false]]);
+  assert.deepEqual([r.yes, r.ask, r.head], [0, 2, '두 가지를 전화로 물어보세요'], '빌릴 수 있다고 말하지 않습니다');
+  assert.match(r.told, /^새로 사면 49,800원입니다\. 목록을 맞춰 보지 못한 동네라 물어볼 말을 적었습니다\.$/);
+  assert.deepEqual([sum([], list, 'gana').head, sum([], list, 'gana').told], ['장난감 이름을 찾지 못했습니다', 0]);
+  assert.deepEqual(wanted(hits, list), ['할리갈리', '뽀로로 코딩 컴퓨터'], '목록의 이름은 읽은 대로 띄어 적고 조사를 뗍니다');
+  assert.equal(phrase(wanted(hits, list)), '할리갈리, 뽀로로 코딩 컴퓨터 가운데 지금 빌릴 수 있는 것이 있나요? 회원 가입은 어떻게 하나요?');
+  // 판이 다른 것은 읽은 대로 묻고, 띄어쓰기만 다른 같은 이름은 한 번만 적습니다.
+  const other = find('할리갈리 주니어, 뽀로로 코딩 컴퓨터와 뽀로로코딩컴퓨터', list), key = find('젠가 클래식', { ...list, toys:{ ...list.toys, jenga:{ name:'젠가 클래식 원목', at:[] } } });
+  assert.equal(slip(other[0], list, 'gana').note, '다른 판일 수 있음');
+  assert.deepEqual(wanted(other, list), ['할리갈리', '뽀로로코딩컴퓨터']);
+  assert.deepEqual(wanted(key, { ...list, toys:{ jenga:{ name:'젠가 클래식 원목' } } }), ['젠가']);
+  assert.equal(phrase(['도블']), '도블 지금 빌릴 수 있나요? 회원 가입은 어떻게 하나요?');
+  assert.equal(phrase([]), '지금 빌릴 수 있는 장난감이 있나요? 회원 가입은 어떻게 하나요?');
+  assert.equal(slip(hits[0], list, 'muan').sure, true, '목록이 있는 동네는 그대로입니다');
 });

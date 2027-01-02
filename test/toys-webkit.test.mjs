@@ -92,10 +92,11 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   const open = (path, width = 390, noJS = false, by = b) => by.open(base+path,{width,height:width === 390 ? 844 : 800,noJS,
     // 표가 크게 나타났다가 붙는 움직임은 끄고 붙은 자리를 잽니다. 캡처를 고르는 단추는 스크립트가 켜므로 그때까지 기다립니다.
     init:"addEventListener('DOMContentLoaded',()=>document.head.insertAdjacentHTML('beforeend','<style>.slip,.ink{animation:none!important}</style>'))",
-    ready:"document.readyState==='complete' && !!document.querySelector('h1')"+(noJS ? " && !document.getAnimations().length && performance.now()>1200" : " && !document.querySelector('.pick') && !document.querySelector('.ways[hidden]')")});
+    // 글꼴이 바뀌는 도중에 재면 한 줄의 숫자와 한글이 다른 높이로 잡힙니다.
+    ready:"document.readyState==='complete' && !!document.querySelector('h1')"+(noJS ? " && !document.getAnimations().length && performance.now()>1200" : " && document.fonts.status==='loaded' && !document.querySelector('.pick') && !document.querySelector('.ways[hidden]')")});
   const tool = new RegExp('^/(tools|'+Object.keys(questions).join('|')+')/');
   const pages = [...files.keys()].filter(p => p.endsWith('/index.html') && !tool.test(p)).map(p => p.slice(0,-10));
-  assert.equal(pages.length, 97);
+  assert.equal(pages.length, 122);
   const wrong = new Map();
   // 두 너비를 브라우저 둘로 함께 봅니다. 차례로 보면 PC가 바쁠 때 한 파일의 시간 한도에 가까워집니다.
   const wide = await pipeWebKit(1); t.after(() => wide.close());
@@ -105,7 +106,9 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
     if (width === 390) for (const e of await by.evaluate(badBreaks)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
   } }));
   // 작은 전화기에서도 넘치지 않고 숫자와 단위, 낫표 앞뒤가 어색하게 갈라지지 않습니다. 시험 자료의 이름은 짧으므로 실제 목록에서 가장 긴 이름을 넣어 봅니다.
-  for (const width of [360,320]) for (const path of ['/','/seoul-gwanak/','/muan/','/halli/','/halli/muan/','/tulip/seoul/','/mobile/','/mobile/daegu-dong/','/leap/','/how/','/else/','/ask/all/','/ask/family/']) {
+  for (const width of [360,320]) for (const path of ['/','/seoul-gwanak/','/muan/','/halli/','/halli/muan/','/tulip/seoul/','/mobile/','/mobile/daegu-dong/','/leap/','/how/','/else/','/else/suwon/','/ask/all/','/ask/family/']) {
+    // 앞에서 본 동네를 기억하고 있으면 첫 화면이 그 동네로 넘어가는 도중에 재게 됩니다.
+    if (path === '/') await run("localStorage.removeItem('town'),true");
     await open(path, width);
     for (const e of await run(badBreaks)) if (!wrong.has(width+' '+e)) wrong.set(width+' '+e, path);
     await run("(()=>{for(const e of document.querySelectorAll('.names li>:is(a,span)'))e.textContent='블루래빗 아기 사운드북 3종 세트 잘먹겠습니다 치카치카 안녕 잘자요';return true})()");
@@ -189,7 +192,7 @@ test('장난감 모든 쪽을 두 너비로 열어도 넘치거나 겹치지 않
   await open('/jinan/');
   await run("location.assign(document.querySelector('header a').href),true");
   for (let i = 0; i < 100 && !await run("location.pathname==='/sub/jinan/' && document.readyState==='complete' && !document.querySelector('.pick')").catch(() => false); i++) await wait(50);
-  assert.deepEqual(await run("[location.pathname,...[...document.querySelectorAll('.cart select optgroup')].map(g=>g.label)]"), ['/sub/jinan/','취학 전 아이가 있는 집','초등학생이 있는 집도','목록이 없는 곳']);
+  assert.deepEqual(await run("[location.pathname,...[...document.querySelectorAll('.cart select optgroup')].map(g=>g.label)]"), ['/sub/jinan/','취학 전 아이가 있는 집','초등학생이 있는 집도','전화로 물어볼 곳']);
   await run("localStorage.clear(),true");
   const missing = "[...document.querySelectorAll('.miss')].filter(e=>e.offsetHeight).map(e=>e.id)";
   await open('/');

@@ -24,7 +24,7 @@ export function find(text, names, read, area) {
   const hits = [text, text.replace(/\([^)]*\)|\[[^\]]*\]/g, m => '('.repeat(m.length))].flatMap((t, i, [full]) => i && t === full ? [] : search(t, names, read));
   hits.sort((x, y) => y.size-x.size);
   const used = [];
-  for (const h of hits) if (!used.some(u => h.start < u.end && u.start < h.end)) used.push(h);
+  for (const h of hits) if (!used.some(u => h.start < u.end && u.start < h.end)) used.push({ raw:text.slice(h.start, h.end), ...h });
   // 선반에 없는 이름은 목록의 줄과 처음부터 끝까지 같을 때만 씁니다.
   const words = [...text.matchAll(/[0-9A-Za-z가-힣]+/g)].map(m => [m.index, m.index+m[0].length]);
   // 이 동네의 목록에 있는 이름을 먼저 찾고, 남은 자리에서 다른 동네에만 있는 이름을 찾습니다.
@@ -34,7 +34,7 @@ export function find(text, names, read, area) {
       if (/[.!?:：,·/|\n]/.test(raw)) continue;
       const p = plain(raw), name = [p, p.replace(josa, '')].find(n => n.length > 2 && Object.hasOwn(names.more, n) && (!here || names.more[n].some(l => names.libs[l].area === area)));
       if (!name || used.some(u => start < u.end && u.start < end)) continue;
-      used.push({ name, start, end, how:'same' }); i += k-1; break;
+      used.push({ name, start, end, how:'same', raw:name === p ? raw : raw.replace(josa, '') }); i += k-1; break;
     }
   }
   return used.sort((x, y) => x.start-y.start).map(({ size, ...h }) => h);
@@ -156,13 +156,21 @@ export function spot(h, lines, taken, W, w, t) {
   return best;
 }
 
+// 목록을 맞춰 보지 못한 동네에서는 표를 붙이는 대신 전화로 물어볼 말을 드립니다. 제목의 셋째와 넷째 줄도 그에 맞춥니다.
+export const title = call => call ? ['빌릴 수 있는지', '물어볼 말', '을 드립니다'] : ['빌릴 수 있는 것에', '노란 표', '가 붙습니다'];
+// 판이 다른 것은 이 누리집의 이름으로 바꾸지 않고 읽은 대로 묻습니다.
+export const wanted = (hits, names) => [...new Map(hits.map(h => [h.key ?? h.name, h.key && h.how !== 'edition' ? names.toys[h.key].name : h.raw])).values()];
+export const phrase = list => (list.length > 1 ? list.join(', ')+' 가운데 지금 빌릴 수 있는 것이 있나요?' : list.length ? list[0]+' 지금 빌릴 수 있나요?' : '지금 빌릴 수 있는 장난감이 있나요?')+' 회원 가입은 어떻게 하나요?';
+
 // 찾은 이름 하나에 붙일 표입니다. 이 동네에서 빌릴 수 없으면 아무것도 돌려주지 않습니다.
 export function slip(hit, names, area) {
+  const [many, , quoted] = names.toys[hit.key]?.ai ?? [], ai = many ? `AI ${many}곳 ${quoted ? '말함' : '추천'}` : '';
+  if (names.calls?.[area]) return { name:'전화로 물어보기', note:hit.how === 'edition' ? '다른 판일 수 있음' : ai || '다른 동네 목록에 있음', href:'#call', sure:false };
   const here = l => names.libs[l].area === area;
   if (hit.key) {
     const at = (names.toys[hit.key]?.at ?? []).filter(([l]) => here(l)).sort((a, b) => (b[2] === 'same')-(a[2] === 'same')); if (!at.length) return;
-    const [l, , how] = at[0], count = at.filter(a => a[2] === how).reduce((n, a) => n+a[1], 0), [many, , quoted] = names.toys[hit.key].ai ?? [];
-    return { lib:l, name:names.libs[l].name, note:how === 'edition' || hit.how === 'edition' ? '다른 판일 수 있음' : `목록에 ${count}개${many ? `, AI ${many}곳 ${quoted ? '말함' : '추천'}` : ''}`, href:`/${hit.key}/${area}/`, sure:true };
+    const [l, , how] = at[0], count = at.filter(a => a[2] === how).reduce((n, a) => n+a[1], 0);
+    return { lib:l, name:names.libs[l].name, note:how === 'edition' || hit.how === 'edition' ? '다른 판일 수 있음' : `목록에 ${count}개${ai && ', '+ai}`, href:`/${hit.key}/${area}/`, sure:true };
   }
   const l = (names.more[hit.name] ?? []).find(here);
   if (l !== undefined) return { lib:l, name:names.libs[l].name, note:'같은 이름이 목록에 있음', href:names.libs[l].rule, sure:true };
@@ -176,18 +184,21 @@ export function said(hits, names, area) {
     const { name, at, ai:[many, i, quoted] } = names.toys[key], [slug, text, week] = names.asks[i], towns = [...new Set(at.map(([l]) => names.libs[l].area))], here = towns.includes(area);
     const day = week === names.week ? '' : `${+week.slice(5, 7)}월 ${+week.slice(8)}일에 `;
     return { name, text, here, many, href:`/${key}/${here ? area+'/' : ''}`, ask:'https://www.genrank.com/ko-kr/q/'+encodeURIComponent(slug),
-      told:`${day}AI ${many}곳이 ${quoted ? '말함' : '추천'}${here ? '' : towns.length ? `, ${towns.slice(0, 2).map(t => names.areas[t]).join('와 ')}에 있음` : ''}` };
+      told:`${day}AI ${many}곳이 ${quoted ? '말함' : '추천'}${here ? '' : towns.length ? `, ${towns.slice(0, 2).map(t => names.areas[t]).join(', ')}에 있음` : ''}` };
   }).sort((a, b) => b.here-a.here || b.many-a.many);
 }
 const count = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
 // 표를 모두 붙인 뒤의 한마디입니다. 값은 캡처에서 읽은 것만 더합니다.
 export function sum(hits, names, area) {
-  const all = hits.map(h => [h, slip(h, names, area)]), yes = all.filter(([, s]) => s?.sure), town = names.areas[area];
+  const all = hits.map(h => [h, slip(h, names, area)]), call = names.calls?.[area], yes = all.filter(([, s]) => call ? s : s?.sure), town = names.areas[area];
   const only = new Map();
   // 같은 물건이 여럿 보이면 하나만, 가장 싼 값으로 셉니다.
   for (const [h] of yes) only.set(h.key ?? h.name, Math.min(h.price ?? Infinity, only.get(h.key ?? h.name) ?? Infinity));
   const priced = [...only.values()].filter(Number.isFinite), total = priced.reduce((n, p) => n+p, 0);
+  const many = `${count[only.size] ?? only.size} 가지를`, buy = total && `새로 사면 ${total.toLocaleString('ko-KR')}원`;
+  if (call) return { yes:0, ask:only.size, head:only.size ? `${many} 전화로 물어보세요` : '장난감 이름을 찾지 못했습니다',
+    told:only.size && `${buy ? buy+'입니다. ' : ''}목록을 맞춰 보지 못한 동네라 물어볼 말을 적었습니다.` };
   const libs = [...new Set(yes.map(([, s]) => s.lib))], { fee, who } = names.libs[libs[0]] ?? {};
   return { yes:only.size, total, priced:priced.length, who, ask:all.filter(([, s]) => s && !s.sure).length,
-    head:!only.size ? `${town}에서 빌릴 수 있는 이름을 찾지 못했습니다` : total ? `새로 사면 ${total.toLocaleString('ko-KR')}원, 빌리면 ${fee}` : `${count[only.size] ?? only.size} 가지를 ${town}에서 빌릴 수 있습니다` };
+    head:!only.size ? `${town}에서 빌릴 수 있는 이름을 찾지 못했습니다` : buy ? `${buy}, 빌리면 ${fee}` : `${many} ${town}에서 빌릴 수 있습니다` };
 }

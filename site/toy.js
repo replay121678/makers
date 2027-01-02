@@ -48,7 +48,7 @@ function remember() {
     if (home === location.origin + location.pathname) {
       const mine = [...town.options].find(o => o.text === localStorage.getItem('town') && !o.selected);
       if (mine) location.replace(mine.value);
-    } else if (town.selectedOptions[0].parentElement.label) localStorage.setItem('town', town.selectedOptions[0].text);
+    } else if (town.selectedOptions[0].parentElement.label && !/\/else\//.test(town.value)) localStorage.setItem('town', town.selectedOptions[0].text);
   } catch { /* 저장을 막은 브라우저에서는 늘 첫 동네부터 보여 줍니다. */ }
 }
 if (town) remember();
@@ -88,20 +88,12 @@ if (document.querySelector('.room')) for (const p of plans.read()) {
   note.append(link, ` ${day === p.go ? '빌리러 가는' : '반납하는'} 날은 ${left(day) ? `${say(new Date(day))}이고, ${left(day)}일 남았습니다.` : '오늘입니다.'} `, gone);
   document.querySelector('main').prepend(note);
 }
-// 첫 화면에서 캡처를 넣고 「그 밖의 동네」로 왔으면, 물어볼 말을 캡처에서 찾은 이름으로 바꿉니다. 한 번 쓰고 지웁니다.
-const words = document.querySelector('.ringing .words');
-if (words) {
-  let list; try { list = JSON.parse(sessionStorage.getItem('ask')); } catch { /* 깨진 값은 쓰지 않습니다. */ }
-  try { sessionStorage.removeItem('ask'); } catch { /* 저장을 막은 브라우저입니다. */ }
-  if (list?.length) words.textContent = words.nextElementSibling.dataset.copy = `${list.join(', ')}${list.length > 1 ? ' 가운데 지금 빌릴 수 있는 것이' : ''} 있나요? 회원 가입은 어떻게 하나요?`;
-}
-for (const b of document.querySelectorAll('[data-copy]')) {
-  b.hidden = false;
-  b.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사했습니다'; }
-    catch { b.textContent = '복사하지 못했습니다. 위의 말을 길게 눌러 복사하세요.'; }
-  });
-}
+// 물어볼 말은 캡처를 읽을 때마다 새로 생기므로 누를 때 단추를 찾습니다.
+addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '복사했습니다'; }
+  catch { b.textContent = '복사하지 못했습니다. 위의 말을 길게 눌러 복사하세요.'; }
+});
 for (const plan of document.querySelectorAll('.plan')) {
   const { item, open, days } = plan.dataset, ticket = plan.closest('.ticket'), place = ticket.querySelector('h2').textContent;
   const input = plan.querySelector('input'), note = plan.querySelector('p'), [put, send] = plan.querySelectorAll('button');

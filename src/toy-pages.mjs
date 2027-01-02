@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { page, esc, out, source } from './html.mjs';
 import { closed, longDay } from './ko.mjs';
 import { bare } from './borrow.mjs';
-import { areas, nameTable, plain } from './toys.mjs';
-import { findInLines, said as picks, slip, spot, sum } from '../site/match.js';
+import { areas, callTowns, nameTable, plain } from './toys.mjs';
+import { findInLines, phrase, said as picks, slip, spot, sum, title, wanted } from '../site/match.js';
 
 // 그림마다 너비 720에 맞춘 높이입니다.
 const sizes = JSON.parse(readFileSync(new URL('../site/toy-sizes.json', import.meta.url), 'utf8'));
@@ -24,6 +24,7 @@ const pick = (id, label, list) => `<nav id="${id}" aria-label="${label}">${list.
 // 휴대폰에서는 제목의 줄이 꺾이지 않는 크기로 맞춥니다. 가장 긴 줄이 글자 크기의 몇 배인지 어림합니다.
 const widest = (...lines) => Math.max(...lines.map(l => [...l].reduce((n, c) => n + (c === ' ' ? .26 : c < '~' ? .6 : .95), .7))).toFixed(2);
 const other = ['/else/', '그 밖의 동네', false, '목록이 없는 곳'];
+const whole = { slug:'else', name:'그 밖의 동네', places:[] };
 // 이름을 어디에서 맞췄는지 적는 말입니다. 서울시는 누리집에서 찾았고, 나머지 동네는 공개한 목록을 읽었습니다.
 const where = show => `${esc(show.looked.map(l => l.label).join(', '))}과 동네 ${areas.length-show.looked.length}곳`;
 const ais = n => `AI ${['', '', '두 ', '세 ', '네 ', '다섯 ', '여섯 '][n] || n}곳`;
@@ -188,6 +189,11 @@ function board(show) {
 // 보기 장바구니입니다. 브라우저에서 읽은 줄을 그대로 두고, 이 동네의 표를 같은 규칙으로 미리 붙여 둡니다.
 const sample = JSON.parse(readFileSync(new URL('../site/cart-sample.json', import.meta.url), 'utf8'));
 const pct = (n, of) => (n/of*100).toFixed(2)+'%';
+// 목록을 맞춰 보지 못한 동네의 전화번호입니다. 브라우저는 지어 둔 것을 그대로 넣습니다.
+const phones = places => `<ul>${places.map(p => `<li><b>${esc(p.name)}</b> <small>${out('https://map.naver.com/p/search/'+encodeURIComponent(p.addr), p.addr.replace(/^\S+ (\S+[시군구] )?/, ''))}${p.find ? ' '+out(p.find, '이름으로 찾기') : ''}</small><a href="tel:${p.tel}" aria-label="${esc(p.name)} ${p.tel}">${p.tel}</a></li>`).join('')}</ul>`;
+const from = places => [...Map.groupBy(places, p => p.src)].map(([src, l]) => ({ src, page:l[0].find, date:l[0].date, label:l.every(p => p.area === l[0].area) ? l[0].area : l[0].area.split(' ')[0] }));
+const origin = list => `<p class="date">전화번호의 출처 ${list.map(l => out(l.page ?? `https://www.data.go.kr/data/${l.src}/fileData.do`, `${l.page ? '도서관 누리집' : '공공데이터포털'} ${l.date}`)).join(', ')}</p>`;
+const dial = (call, list) => `<div class="dial" id="call" tabindex="-1"${call ? '' : ' hidden'}><h2>이렇게 물어보세요</h2><p class="words">${esc(phrase(list))}</p><button type="button" aria-live="polite" data-copy="${esc(phrase(list))}">이 말 복사하기</button><div>${call?.html ?? ''}</div></div>`;
 // 이름표에, 그 장난감을 가장 많은 AI가 말한 질문을 함께 적습니다. 수가 같으면 초등학생을 물은 질문을 뒤로 보냅니다.
 export function tableOf(show) {
   if (show.table) return show.table;
@@ -196,7 +202,8 @@ export function tableOf(show) {
     const { q, many } = heard(x).reduce((best, c) => c.many > best.many || c.many === best.many && best.q.key === 'school' ? c : best);
     if (many) t.toys[x.key].ai = [many, (asks.findIndex(a => a[0] === q.slug && a[2] === q.week)+1 || asks.push([q.slug, q.text, q.week]))-1, x.quoted ? 1 : 0];
   }
-  return show.table = Object.assign(t, { asks, week:show.week });
+  return show.table = Object.assign(t, { asks, week:show.week,
+    calls:Object.fromEntries([...callTowns(show.near), whole].map(t => [t.slug, { many:t.places.length, html:t === whole ? out('https://central.childcare.go.kr/lcentral/d1_10000/d1_10007.jsp', '전국 육아종합지원센터 찾기') : phones(t.places)+origin(from(t.places)) }])) });
 }
 function inCart(show, area) {
   const names = tableOf(show), found = findInLines(sample.lines, names, area.slug).map(x => [x, slip(x, names, area.slug)]), hits = found.filter(([, s]) => s);
@@ -209,20 +216,25 @@ function cartShare(show, area, many) {
   const low = r.total > wonOf(fee.join()) ? [buy, fee.join(', ')] : ['AI가 추천한 장난감', many+'가지가 있습니다'];
   return sure.length ? { low, lines:sample.lines, tags:sure.map(([x, s]) => ({ item:x.key ? show.cases.find(c => c.key === x.key)?.name ?? x.name : x.name, hit:x, name:s.name, note:s.note })) } : undefined;
 }
-function cart(show, area, towns) {
-  const { names, found, hits, r } = inCart(show, area), { w, h, lines } = sample;
+// 목록을 맞춰 본 동네를 먼저, 전화로 물어볼 동네를 그 뒤에 놓습니다.
+function townsOf(show, area) {
+  const kid = a => ({ pre:'취학 전 아이가 있는 집', school:'초등학생이 있는 집도' })[show.libraries.find(l => l.area === a.slug).kid] ?? '조건은 전화로 확인';
+  return pick('towns', '동네', [...areas.map(a => [`/${a.slug}/`, a.name, a === area, kid(a)]), ...[...callTowns(show.near), whole].map(t => [t === whole ? '/else/' : `/else/${t.slug}/`, esc(t.name), t.slug === area.slug, '전화로 물어볼 곳'])]);
+}
+function cart(show, area) {
+  const { names, found, hits, r } = inCart(show, area), { w, h, lines } = sample, call = names.calls[area.slug], [what, tag, rest] = title(call), towns = townsOf(show, area);
   // 표의 크기는 휴대폰에서 그릴 때의 크기로 어림합니다.
   const taken = [], put = (x, s) => { const wide = Math.max(s.name.length*29, s.note.length*23)+70; return spot(x, lines, taken, w, Math.min(wide, w*.54), wide > w*.54 ? 152 : 112); };
   const rows = picks(found.map(([x]) => x), names, area.slug);
-  return `<section class="cart" id="cart" data-area="${area.slug}"><div class="how"><h1><span>장바구니를 캡처해 넣으면</span> <span>${choose('towns', area.name)}에서</span> <span>빌릴 수 있는 것에</span> <span><b>노란 표</b>가 붙습니다</span></h1>
+  return `<section class="cart" id="cart" data-area="${area.slug}"><div class="how"><h1><span>장바구니를 캡처해 넣으면</span> <span>${choose('towns', area.name)}에서</span> <span>${what}</span> <span><b>${tag}</b>${rest}</span></h1>
 <p class="lead">AI의 답을 캡처하거나 <button type="button" class="write" aria-expanded="false" disabled>글로 넣어도</button> 됩니다.</p>
 <div class="choices">${towns}</div>
 <div class="ways" hidden><label class="go">내 캡처 고르기<input type="file" accept="image/*"></label><button type="button" class="try" data-src="/img/chat.webp">AI 답 넣어 보기</button></div>
-<form hidden><label>AI에게 받은 답이나 상품 이름<textarea rows="6" placeholder="여기에 붙여 넣으면 바로 찾습니다"></textarea></label><button type="submit">표 붙이기</button></form>
-<div class="result" role="status"><p class="total">${esc(r.head)}</p><p class="told">${esc(r.who ?? '다른 동네를 골라 보세요.')}</p> <button type="button" class="again" hidden>다시 하기</button><button type="button" class="save" hidden>표 붙은 그림 저장하기</button><p class="week"><span>AI 추천은</span> ${source(show.week, 'https://www.genrank.com/ko-kr')}</p></div></div>
+<form hidden><label>AI에게 받은 답이나 상품 이름<textarea rows="6" placeholder="여기에 붙여 넣으면 바로 찾습니다"></textarea></label><button type="submit">이름 찾기</button></form>
+<div class="result" role="status"><p class="total">${esc(r.head)}</p><p class="told">${esc(r.told || (r.who ?? '다른 동네를 골라 보세요.'))}</p> <button type="button" class="again" hidden>다시 하기</button><button type="button" class="save" hidden>표 붙은 그림 저장하기</button><p class="week"><span>AI 추천은</span> ${source(show.week, 'https://www.genrank.com/ko-kr')}</p></div></div>
 <div class="view"><figure class="shot"><img src="/img/cart.webp" width="${w}" height="${h}" alt="보기로 만든 장바구니. 튤립 사운드북, 할리갈리, 상어 아일랜드, 텀블링 몽키, 물티슈가 담겨 있습니다" fetchpriority="high">${hits.map(([x, s], i) => { const [, y0, , y1] = x.line.box, pad = (y1-y0)*.12, id = (x.key ?? x.name)+x.index;
     return `<i class="ink" data-id="${id}" style="--i:${i};left:${pct(x.x0-pad*2, w)};top:${pct(y0+pad, h)};width:${pct(x.x1-x.x0+pad*4, w)};height:${pct(y1-y0-pad*2, h)}"></i><a class="slip${s.sure ? '' : ' ask'}" data-id="${id}" style="--i:${i};--y:${pct(put(x, s), h)}" href="${esc(s.href)}"><b>${esc(s.name).replace(/(?<=\S)장난감/, '<wbr>장난감')}</b><small>${esc(s.note)}</small></a>`; }).join('')}</figure><div class="paper" hidden></div></div>
-<div class="found"><ul class="picks">${rows.map(r => `<li><a href="${r.href}"><b>${esc(r.name)}</b></a> <span>${esc(r.told)}</span> <a class="asks" href="${esc(r.ask)}" target="_blank" rel="noopener">「${esc(r.text)}」</a></li>`).join('')}</ul>
+<div class="found">${dial(call, call ? wanted(hits.map(([x]) => x), names) : [])}<ul class="picks">${rows.map(r => `<li><a href="${r.href}"><b>${esc(r.name)}</b></a> <span>${esc(r.told)}</span> <a class="asks" href="${esc(r.ask)}" target="_blank" rel="noopener">「${esc(r.text)}」</a></li>`).join('')}</ul>
 <p class="safe">그림과 글은 이 기기에서만 읽고 어디로도 보내지 않습니다. 그림을 처음 넣을 때 읽는 프로그램 17MB를 한 번 받습니다.</p></div></section>`;
 }
 
@@ -261,10 +273,8 @@ function townPage(site, show, area, path) {
   const mine = show.cases.filter(x => here(x, area)), rest = show.cases.filter(x => !here(x, area));
   const libs = show.libraries.filter(l => l.area === area.slug && mine.some(x => x.places.some(p => p.area === area.slug && p.at === l.at)));
   const fresh = show.cases.filter(x => x.fresh).sort((a, b) => here(b, area) - here(a, area)).slice(0, 5);
-  const kid = a => ({ pre:'취학 전 아이가 있는 집', school:'초등학생이 있는 집도' })[show.libraries.find(l => l.area === a.slug).kid] ?? '조건은 전화로 확인';
-  const towns = pick('towns', '동네', [...areas.map(a => [`/${a.slug}/`, a.name, a === area, kid(a)]), other]);
   const current = mine.filter(x => !x.old), old = show.cases.filter(x => x.old).length;
-  const body = `${cart(show, area, towns)}${current.length ? scene(show, current, area, libs) : `<section class="none"><h2>${!show.cases.length || old ? `이번 주 답에서 ${choose('towns', area.name)} 목록에 있는 장난감을 찾지 못했습니다.` : `<span>AI가 말한 장난감 ${show.cases.length}가지를</span> <span>${choose('towns', area.name)}에서는 찾지 못했습니다</span>`}</h2></section>`}
+  const body = `${cart(show, area)}${current.length ? scene(show, current, area, libs) : `<section class="none"><h2>${!show.cases.length || old ? `이번 주 답에서 ${choose('towns', area.name)} 목록에 있는 장난감을 찾지 못했습니다.` : `<span>AI가 말한 장난감 ${show.cases.length}가지를</span> <span>${choose('towns', area.name)}에서는 찾지 못했습니다</span>`}</h2></section>`}
 <section class="fact"><h2>빌려 보라는 답은 ${show.fact.answers.toLocaleString('ko-KR')}개 가운데 ${show.fact.said.length}개였습니다</h2>
 ${answersWall(show.fact)}
 <p>${longDay(show.fact.week)}, GenRank의 제품 질문 ${show.fact.of.toLocaleString('ko-KR')}개 가운데 앞의 ${show.fact.questions}개에 여섯 AI가 한 답입니다. <span class="keep"><i class="chip"></i> 노란 표가</span> 빌려 보라는 답이고, 아기침대와 골프채, 스키 장비를 물었을 때 주로 나왔습니다. <span class="keep"><i class="chip toy"></i> 초록 표는</span> 장난감을 물은 답 ${show.fact.toys.length}개인데, 빌려 보라는 말이 하나도 없었습니다.</p>
@@ -427,22 +437,18 @@ function allPage(site, show) {
     share:{ item:'AI에게 물은 물건', town:'동네', count:fact.questions, kind:'가지' } });
 }
 
-// 목록을 공개하지 않은 동네에서는 전화로 물어볼 말과 전화번호를 줍니다.
-function elsePage(site, show) {
-  const { run, runYear, runSrc, places } = show.near, groups = [...Map.groupBy(places, p => p.area)];
-  const common = [...show.cases].filter(x => !x.old && !x.quoted).sort((a, b) => b.towns.length - a.towns.length || b.by.length - a.by.length).slice(0, 8);
-  const words = !common.length ? '지금 빌릴 수 있는 장난감이 있나요? 회원 가입은 어떻게 하나요?' :
-    common.length === 1 ? `${common[0].name}${obj(common[0].name)} 지금 빌릴 수 있나요? 회원 가입은 어떻게 하나요?` :
-    `${common.slice(0, 5).map(x => x.name).join(', ')} 가운데 지금 빌릴 수 있는 것이 있나요? 회원 가입은 어떻게 하나요?`;
-  const body = `<h1><span>우리 동네가 없으면</span> <span>전화로 물어보세요</span></h1>
-<p class="lead">서울에 살면 어느 구에서나 <a href="/${areas[0].slug}/">서울장난감도서관</a>에서 빌릴 수 있습니다. 장난감 이름을 맞춰 본 다른 동네는 ${areas.length-show.looked.length}곳뿐이지만, 육아종합지원센터가 장난감과 책을 빌려주는 곳은 ${runYear}년에 전국 ${run}곳이었습니다. ${common.length ? '아래는 AI가 추천한 것 가운데 목록에서 찾은 장난감입니다.' : ''} <span class="keep">${source(show.week, link(show.asked[0].slug))}</span></p>
-<div class="one ringing"><div>${common.length ? `<ul class="names same">${common.map(x => `<li><a href="/${x.key}/">${picture(x, '')}<span><b>${esc(x.name)}</b> <small>${x.towns.length}곳에 있음</small></span></a></li>`).join('')}</ul>` : ''}</div>
-<div class="tickets"><div class="ticket"><i class="hole"></i><h2>이렇게 물어보세요</h2><p class="words">${esc(words)}</p><button class="call" type="button" data-copy="${esc(words)}" hidden>이 말 복사하기</button>${out('https://central.childcare.go.kr/lcentral/d1_10000/d1_10007.jsp', '전국 육아종합지원센터 찾기', 'tel')}</div></div></div>
-<section class="phones"><h2>전화할 수 있는 동네 ${groups.length}곳</h2><div>${groups.map(([name, list]) => `<div><h3>${esc(name)}</h3><ul>${list.map(p => `<li><b>${esc(p.name)}</b> <small>${out('https://map.naver.com/p/search/'+encodeURIComponent(p.addr), p.addr.replace(/^\S+ (\S+[시군구] )?/, ''))}${p.find ? ' '+out(p.find, '이름으로 찾기') : ''}</small><a href="tel:${p.tel}">${p.tel}</a></li>`).join('')}</ul></div>`).join('')}</div></section>`;
-  const lists = [...Map.groupBy(places, p => p.src)].map(([src, l]) => ({ src, page:l[0].find, date:l[0].date, label:l.every(p => p.area === l[0].area) ? l[0].area : l[0].area.split(' ')[0] }));
-  return page(site, { path:'/else/', title:'그 밖의 동네에서 장난감 빌리기 | 사기 전에 빌리기', desc:`장난감 목록을 공개하지 않은 동네 ${groups.length}곳의 장난감도서관 전화번호 ${places.length}개와, AI가 추천한 장난감이 있는지 물어볼 말입니다.`,
-    header:opening(show), footer:footer(site, show, [...lists, { src:runSrc, label:'전국 운영 현황', date:String(runYear)+'년' }]), body, week:show.week, question:show.asked[0].text,
-    share:{ item:'AI가 추천한 장난감', town:'그 밖의 동네', count:places.length, districts:groups.length, kind:'곳' } });
+// 목록을 맞춰 보지 못한 동네입니다. 캡처에서 읽은 이름으로 물어볼 말을 만들고 전화번호를 드립니다.
+function callPage(site, show, town) {
+  const { run, runYear, runSrc, places:all } = show.near, every = town === whole, places = every ? all : town.places, groups = [...Map.groupBy(all, p => p.area)];
+  const common = [...show.cases].filter(x => !x.old && !x.quoted).sort((a, b) => b.towns.length - a.towns.length || b.by.length - a.by.length).slice(0, 9);
+  const body = `${cart(show, town)}${every ? `
+<section class="phones"><h2>전화번호를 찾은 동네 ${groups.length}곳</h2><p class="lead">서울에 살면 어느 구에서나 <a href="/${areas[0].slug}/">서울장난감도서관</a>에서 빌릴 수 있습니다. 육아종합지원센터가 장난감과 책을 빌려주는 곳은 ${runYear}년에 전국 ${run}곳이었습니다.</p>
+<div>${groups.map(([name, list]) => `<div><h3>${show.near.towns[name] ? `<a href="/else/${show.near.towns[name]}/">${esc(name)}</a>` : esc(name)}</h3>${phones(list)}</div>`).join('')}</div></section>` : ''}${common.length ? `
+<section><h2>${common.length > 1 ? '여러 동네의 목록에 있던 AI 추천 장난감' : '다른 동네의 목록에 있던 AI 추천 장난감'}</h2><ul class="names same" style="--c:${common.length}">${common.map(x => `<li><a href="/${x.key}/">${picture(x, '')}<span><b>${esc(x.name)}</b> <small>동네 ${x.towns.length}곳에 있음</small></span></a></li>`).join('')}</ul></section>` : ''}`;
+  return page(site, { path:every ? '/else/' : `/else/${town.slug}/`, title:`${town.name}에서 장난감 빌리기 | 사기 전에 빌리기`,
+    desc:`장바구니를 캡처해 넣으면 ${every ? '가까운' : town.name} 장난감도서관에 전화로 물어볼 말을 만들어 드립니다. ${every ? `동네 ${groups.length}곳의 ` : ''}전화번호 ${places.length}개가 있습니다.`,
+    header:opening(show), footer:footer(site, show, [...from(places), ...(every ? [{ src:runSrc, label:'전국 운영 현황', date:String(runYear)+'년' }] : [])]), body, week:show.week, question:show.asked[0].text,
+    share:{ item:'장난감', town:town.name, count:places.length, districts:every ? groups.length : 0, kind:'곳' } });
 }
 
 // 써 보는 모습을 찍은 영상 한 편입니다. 영상은 그 주의 답으로 찍은 것이라 찍은 주를 따로 적습니다.
@@ -474,7 +480,8 @@ export function toyPages(site, show, add) {
   }
   for (const q of show.asked) add(asking(q), askPage(site, show, q));
   add('/ask/all/', allPage(site, show));
-  add('/else/', elsePage(site, show));
+  add('/else/', callPage(site, show, whole));
+  for (const t of callTowns(show.near)) add(`/else/${t.slug}/`, callPage(site, show, t));
   add('/how/', howPage(site, show));
   if (show.film) add('/film/', filmPage(site, show));
 }

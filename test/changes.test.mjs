@@ -77,9 +77,9 @@ test('전화 예시는 추천이 없거나 하나일 때도 온전한 질문입�
   for (const name of ['우주 탐험대','스플렌더']) {
     const html = main(draw(cases(answers({school:[reply(name)]})))('/else/'));
     const words = html.match(/class="words">([^<]*)/)[1];
-    assert.doesNotMatch(words, /가운데/);
-    assert.doesNotMatch(html, /여러 동네에 있던/);
-    assert.match(words, name === '스플렌더' ? /스플렌더를/ : /장난감/);
+    assert.match(words, /^[^,]+(, [^,]+)* 가운데 지금 .+ 어떻게 하나요\?$|^[^,]+ 지금 .+ 어떻게 하나요\?$|^지금 빌릴 수 있는 장난감이/);
+    assert.doesNotMatch(html, /여러 동네의 목록에 있던|undefined|NaN/);
+    assert.equal(/다른 동네의 목록에 있던/.test(html), name === '스플렌더');
   }
 });
 

@@ -1,7 +1,7 @@
 // 장바구니를 캡처한 그림이나 AI에게 받은 답을 넣으면, 이 동네에서 빌릴 수 있는 이름에 노란 표를 붙입니다.
 // 그림과 글은 이 기기에서만 읽습니다. 그림을 읽는 일은 read/reader.js가 따로 돌며 합니다.
 const box = document.querySelector('.cart'), version = new URL(import.meta.url).search;
-const { beside, find, findInLines, said, slip, spot, sum, wide } = await import('./match.js'+version);
+const { beside, find, findInLines, phrase, said, slip, spot, sum, title, wanted, wide } = await import('./match.js'+version);
 const $ = s => box.querySelector(s), shot = $('.shot'), paper = $('.paper'), head = $('.total'), note = $('.told'), save = $('.save'), again = $('.again');
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 let names, reader, awake, turn = 0, slow, born, last, area = box.dataset.area, seen, ready, jump;
@@ -23,7 +23,7 @@ const tell = (big, small) => { if (big !== undefined) head.textContent = big; no
 const at = path => new URL('..'+path, import.meta.url).href;
 
 function link(s) {
-  const a = make('a'); a.href = s.href.startsWith('/') ? at(s.href) : s.href; a.target = '_blank'; a.rel = 'noopener'; return a;
+  const a = make('a'); a.href = s.href.startsWith('/') ? at(s.href) : s.href; if (!s.href.startsWith('#')) { a.target = '_blank'; a.rel = 'noopener'; } return a;
 }
 // 찾은 이름을 그림 위에 칠하고 그 줄 아래에 표를 붙입니다. 이미 붙인 표는 그대로 두어 새로 찾은 것만 움직입니다.
 function stick(hits, table, W, H) {
@@ -42,23 +42,31 @@ function stick(hits, table, W, H) {
 }
 function finish(hits, table) {
   const r = sum(hits, table, area), rows = said(hits, table, area), read = new Set(hits.map(h => h.key ?? h.name)).size;
-  tell(r.head, r.yes ? `빌리는 사람: ${r.who}. 노란 표를 누르면 빌리는 방법이 나옵니다.` : r.ask ? '흰 표를 누르면 도서관의 누리집에서 그 이름을 찾아봅니다.' : read ? `이름을 ${read}가지 읽었지만 이 동네 목록에는 없습니다.${rows.length ? ' 있는 동네를 아래에 적었습니다.' : ''}` : '이름이 작거나 잘렸으면 그 부분만 크게 캡처해 보세요.');
+  const call = table.calls?.[area], [what, tag, rest] = title(call), h1 = box.querySelectorAll('h1 > span');
+  h1[2].textContent = what; h1[3].replaceChildren(make('b', '', tag), rest);
+  card.hidden = !call;
+  if (call) { const [, say, copy, list] = card.children; copy.textContent = '이 말 복사하기'; copy.dataset.copy = say.textContent = phrase(wanted(hits, table)); list.innerHTML = call.html; }
+  tell(r.head, r.told || (r.yes ? `빌리는 사람: ${r.who}. 노란 표를 누르면 빌리는 방법이 나옵니다.` : r.ask ? '흰 표를 누르면 도서관의 누리집에서 그 이름을 찾아봅니다.' : read ? `이름을 ${read}가지 읽었지만 이 동네 목록에는 없습니다.${rows.length ? ' 있는 동네를 아래에 적었습니다.' : ''}` : '이름이 작거나 잘렸으면 그 부분만 크게 캡처해 보세요.'));
   $('.picks').replaceChildren(...rows.map(r => {
     const li = make('li'), a = make('a'), q = make('a', 'asks', `「${r.text}」`); a.append(make('b', '', r.name)); a.href = at(r.href); q.href = r.ask;
     a.target = q.target = '_blank'; a.rel = q.rel = 'noopener'; li.append(a, ' ', make('span', '', r.told), ' ', q); return li;
   }));
 }
+// 흰 표를 누르면 물어볼 말로 내려갑니다. 주소는 바꾸지 않아 고른 동네가 그대로 남습니다.
+const card = $('.dial');
+box.addEventListener('click', e => { if (e.target.closest('a')?.getAttribute('href') === '#call') { e.preventDefault(); card.scrollIntoView({ block:'center', behavior:'smooth' }); card.focus({ preventScroll:true }); } });
 const off = () => { clearTimeout(slow); clearTimeout(born); };
-const trouble = retry => { off(); tell('글자 읽는 프로그램을 받지 못했습니다', '인터넷 연결을 확인하고 다시 해 보세요. 글로 붙여 넣으면 이 프로그램이 없어도 찾습니다.'); again.hidden = false; again.onclick = retry; };
+const begin = now => { off(); seen = now; again.hidden = save.hidden = card.hidden = $('.try').hidden = true; $('.picks').replaceChildren(); return ++turn; };
+const trouble = (retry, what = '글자 읽는 프로그램을', more = ' 글로 붙여 넣으면 이 프로그램이 없어도 찾습니다.') => { off(); seen = undefined; tell(what+' 받지 못했습니다', '인터넷 연결을 확인하고 다시 해 보세요.'+more); again.hidden = false; again.onclick = retry; };
 
 async function readPicture(file) {
-  const now = ++turn, retry = () => readPicture(file); again.hidden = save.hidden = $('.try').hidden = true; $('.picks').replaceChildren();
-  off(); let msg = '처음에는 읽는 프로그램 17MB를 받습니다.', late, total = 0;
+  const now = begin({}), retry = () => readPicture(file);
+  let msg = '처음에는 읽는 프로그램 17MB를 받습니다.', late, total = 0;
   // 12초 뒤 느림 안내는 끝날 때까지 남깁니다.
   const say = s => { msg = s; tell(undefined, late ? s+' 조금 느립니다. 그대로 두면 끝납니다.' : s); };
   tell('글자를 읽고 있습니다', msg);
   const img = make('img'); img.alt = '넣은 그림'; img.src = URL.createObjectURL(file);
-  try { await img.decode(); } catch { return tell('그림을 열지 못했습니다', 'JPG나 PNG 그림을 골라 주세요.'); }
+  try { await img.decode(); } catch { if (now === turn) { seen = undefined; tell('그림을 열지 못했습니다', 'JPG나 PNG 그림을 골라 주세요.'); } return; }
   if (now !== turn) return;
   paper.hidden = true; shot.hidden = false; shot.replaceChildren(img); shot.className = 'shot reading';
   if (matchMedia('(max-width:900px)').matches) $('.result').scrollIntoView({ block:'start', behavior:'smooth' });
@@ -67,7 +75,7 @@ async function readPicture(file) {
   const c = make('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d', { willReadFrequently:true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
   slow = setTimeout(() => { if (now === turn) { late = 1; say(msg); } }, 12000);
-  const lines = []; seen = undefined;
+  const lines = [];
   try {
     const t = await table(); if (now !== turn) return;
     const stop = () => { reader?.terminate(); reader = awake = undefined; shot.classList.remove('reading'); trouble(retry); };
@@ -104,32 +112,25 @@ function done(t) {
   last = { ...seen, thin, hits:hits.map(h => [h, slip(h, t, area)]).filter(([, s]) => s?.sure), head:head.textContent }; save.hidden = !last.hits.length;
 }
 addEventListener('go', e => {
-  if (!seen || !ready) return;
-  const next = new URL(e.detail.value).pathname.split('/').at(-2), town = e.detail.selectedOptions[0].text;
-  if (next === 'else') {
-    const hits = seen.text ? find(seen.text, ready) : findInLines(seen.lines, ready);
-    const list = [...new Set(hits.map(h => h.key ? ready.toys[h.key].name : h.name))].slice(0, 6);
-    try { list.length ? sessionStorage.setItem('ask', JSON.stringify(list)) : sessionStorage.removeItem('ask'); } catch {}
-    return;
-  }
-  if (!box.contains(e.detail) || !Object.hasOwn(ready.areas, next)) return;
-  e.preventDefault(); area = next; try { localStorage.setItem('town', town); } catch {}
+  if (!seen || !box.contains(e.detail)) return;
+  const href = e.detail.value, next = href.split('/').at(-2), town = e.detail.selectedOptions[0].text, call = /\/else\//.test(href);
+  e.preventDefault(); area = next; if (!call) try { localStorage.setItem('town', town); } catch {}
   const same = next === first, main = box.parentElement;
   // 선반을 숨겨도 높이가 줄어 튀지 않게 합니다.
   main.style.minHeight = same ? '' : Math.max(0, scrollY+innerHeight-main.offsetTop-(main.nextElementSibling?.offsetHeight ?? 0)+1)+'px';
   for (const el of below) el.hidden = !same;
   if (!same) {
     if (!jump) box.after(jump = make('p', 'elsewhere')), jump.append(make('a'));
-    Object.assign(jump.firstChild, { href:e.detail.value, textContent:`${town}에서 빌릴 수 있는 장난감 모두 보기` });
+    Object.assign(jump.firstChild, { href, textContent:`${town}에서 빌릴 수 있는 장난감 모두 보기` });
   }
-  if (jump) jump.hidden = same;
+  if (jump) jump.hidden = same || call;
   if (seen.text) return readText(seen.text);
   for (const el of shot.querySelectorAll('[data-id]')) el.remove();
-  done(ready);
+  if (seen.lines) done(ready);
 });
 async function readText(text) {
-  const now = ++turn; again.hidden = save.hidden = $('.try').hidden = true; off(); seen = { text };
-  let t; try { t = await table(); } catch { if (now !== turn) return; tell('장난감 이름표를 받지 못했습니다', '인터넷 연결을 확인하고 다시 해 보세요.'); again.hidden = false; again.onclick = () => readText(text); return; }
+  const now = begin({ text }); tell('이름을 찾고 있습니다', '');
+  let t; try { t = await table(); } catch { return now === turn && trouble(() => readText(text), '장난감 이름표를', ''); }
   if (now !== turn) return;
   const hits = find(text, t, false, area).map((h, i) => ({ ...h, index:0, i })), out = []; let from = 0;
   for (const h of hits) {
@@ -144,11 +145,11 @@ const pick = $('input[type=file]'), form = $('form'), words = $('textarea'), wri
 pick.addEventListener('change', () => { if (pick.files[0]) readPicture(pick.files[0]); pick.value = ''; });
 write.addEventListener('click', () => { form.hidden = !form.hidden; write.setAttribute('aria-expanded', !form.hidden); if (!form.hidden) words.focus(); });
 form.addEventListener('submit', e => { e.preventDefault(); if (words.value.trim()) readText(words.value.slice(0, 20000)); });
-$('.try').addEventListener('click', async () => { try { readPicture(await (await fetch($('.try').dataset.src)).blob()); } catch { tell(undefined, '보기 그림을 받지 못했습니다. 인터넷 연결을 확인해 주세요.'); } });
+$('.try').addEventListener('click', async () => { const now = turn; try { const f = await (await fetch($('.try').dataset.src)).blob(); if (now === turn) readPicture(f); } catch { if (now === turn) tell(undefined, '보기 그림을 받지 못했습니다. 인터넷 연결을 확인해 주세요.'); } });
 const image = list => [...list ?? []].find(f => f.type.startsWith('image/'));
 addEventListener('paste', e => {
   const f = image(e.clipboardData?.files); if (f) { e.preventDefault(); return readPicture(f); }
-  if (e.target === words) setTimeout(() => readText(words.value.slice(0, 20000)));
+  if (e.target === words) setTimeout(() => form.requestSubmit());
 });
 addEventListener('dragover', e => { if ([...e.dataTransfer?.types ?? []].includes('Files')) { e.preventDefault(); box.classList.add('over'); } });
 addEventListener('dragleave', e => { if (!e.relatedTarget) box.classList.remove('over'); });
