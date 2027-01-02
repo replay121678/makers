@@ -10,13 +10,14 @@ export function page(site, {path, title, desc, header, body, footer, week, quest
   const image = week && site.url + '/og/' + (path.slice(1,-1) || 'home') + '.png';
   let alt;
   if (week) {
-    const {item, town, count, districts, kind} = share;
+    const {item, town, count, districts, kind, cart} = share, by = {week, image, credit:credit(week)+(site.test?' · 시험 자료':'')};
     const empty = kind === '가지' && (count === 0 || String(count).endsWith(' 중 0'));
     const suffix = (closed(item) ? '을' : '를') + (empty ? '' : ' 사기 전에');
     const action = empty ? ' 목록에서 찾지 못했습니다' : '에서 빌려요';
     const total = kind === '가지' ? count+'가지' : (districts ? districts+'개 동네 · ' : '대여처 ') + count+'곳';
-    alt = `${item}${suffix}${empty ? '' : ','} ${town}${action}. ${total}`;
-    site.cards?.set(path, {week, image, item, suffix, town, action, total, credit:credit(week)+(site.test?' · 시험 자료':'')});
+    const things = cart?.tags.map(t => t.item).join(', '), place = path === '/' ? '우리 동네' : town;
+    alt = cart ? `${things}${closed(things) ? '을' : '를'} 사기 전에, ${place}에서 빌려요. ${cart.low.join(cart.low[0].startsWith('새로') ? ', ' : ' ')}` : `${item}${suffix}${empty ? '' : ','} ${town}${action}. ${total}`;
+    site.cards?.set(path, cart ? {...by, cart, place} : {...by, item, suffix, town, action, total});
   }
   const meta = { '@context':'https://schema.org', '@type':'CollectionPage', name:title,
     description:desc, url, dateModified:week, image, about:{'@type':'Question',name:question} };

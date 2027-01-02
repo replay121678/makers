@@ -114,14 +114,14 @@ $('.ways').hidden = $('.try').hidden = false;
 
 // 표가 붙은 모습을 그림으로 만들어 보내거나 저장합니다.
 save.addEventListener('click', async () => {
-  const { img, W, H, hits, head:title } = last, k = W/390, c = make('canvas'), g = c.getContext('2d'), top = 76*k; c.width = W; c.height = H+top;
+  const { img, W, H, lines, hits, head:title } = last, taken = [], home = new URL(at('/')), k = W/390, c = make('canvas'), g = c.getContext('2d'), top = 76*k; c.width = W; c.height = H+top;
   g.fillStyle = '#274635'; g.fillRect(0, 0, W, top); g.fillStyle = '#ffd84a'; g.textBaseline = 'middle';
   const font = (w, px) => { g.font = `${w} ${px*k}px "Gothic A1","Malgun Gothic",sans-serif`; };
   for (let px = 22; font(800, px), g.measureText(title).width > W-36*k; px--);
   g.fillText(title, 18*k, 31*k);
-  g.fillStyle = '#f6f2e4'; font(400, 13); g.fillText('사기 전에 빌리기', 18*k, 56*k); g.drawImage(img, 0, top, W, H);
+  g.fillStyle = '#f6f2e4'; font(400, 13); g.fillText('사기 전에 빌리기  '+(home.host+home.pathname).replace(/\/$/, ''), 18*k, 56*k); g.drawImage(img, 0, top, W, H);
   for (const [h, s] of hits) {
-    font(700, 15); const w = Math.max(g.measureText(s.name).width, 90*k)+28*k, x = W-w-6*k, y = top+h.y, t = 52*k;
+    font(700, 15); const w = Math.max(g.measureText(s.name).width, 90*k)+28*k, x = W-w-6*k, t = 52*k, down = spot(h, lines, taken, W, w+6*k, t), y = top+down; taken.push(down);
     g.fillStyle = '#ffd84a66'; g.fillRect(h.x0, top+h.line.box[1], h.x1-h.x0, h.line.box[3]-h.line.box[1]);
     g.fillStyle = '#ffd84a'; g.beginPath(); for (const [a, b] of [[10*k, 0], [w, 0], [w, t], [10*k, t], [0, t-10*k], [0, 10*k]]) g.lineTo(x+a, y+b); g.fill();
     g.fillStyle = '#15231c'; g.fillText(s.name, x+16*k, y+18*k); font(400, 13); g.fillText(s.note, x+16*k, y+37*k);

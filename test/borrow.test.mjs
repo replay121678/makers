@@ -143,7 +143,7 @@ test('모든 쪽의 정적 본문, 링크, 공유 그림, 사이트맵과 발행
     const alt = h.match(/<meta property="og:image:alt" content="([^"]+)">/)[1];
     if (tool.test(p)) assert.equal(alt,heading+'. '+(p==='/tools/index.html' ? '8개 동네 · 117곳' : '대여처 '+count+'곳'),p);
     else if (count) assert.equal(alt,heading.replace('에서 빌려 보세요','에서 빌려요')+'. 대여처 '+count+'곳',p);
-    else assert.match(alt,/^.+ 사기 전에, .+에서 빌려요\. ((\d+가지 중 )?\d+가지|\d+개 동네 · \d+곳)$/,p);
+    else assert.match(alt,/^.+ 사기 전에, .+에서 빌려요\. (새로 사면 [\d,]+원, 빌리면 .+|AI가 추천한 장난감 \d+가지가 있습니다|(\d+가지 중 )?\d+가지|\d+개 동네 · \d+곳)$/,p);
     // 설명만 다른 PNG는 같은 그림입니다. 실제 화소를 담은 IDAT끼리 비교합니다.
     const chunks=[];
     for(let at=8;at<pic.length;) {

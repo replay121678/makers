@@ -195,8 +195,19 @@ export function tableOf(show) {
   }
   return show.table = Object.assign(t, { asks, week:show.week });
 }
+function inCart(show, area) {
+  const names = tableOf(show), found = findInLines(sample.lines, names).map(x => [x, slip(x, names, area.slug)]), hits = found.filter(([, s]) => s);
+  return { names, found, hits, r:sum(hits.map(([x]) => x), names, area.slug) };
+}
+// 링크를 보낼 때 보이는 그림에도 같은 장바구니와 표를 씁니다. 한 해 내는 돈이 사는 값보다 적지 않은 동네에서는 값 대신 빌릴 수 있는 가짓수를 적습니다.
+export const wonOf = s => { const [, a, b] = /(\d+)만(?: (\d)천)? 원/.exec(s) ?? []; return (a ?? 0)*1e4+(b ?? 0)*1e3; };
+function cartShare(show, area, many) {
+  const { hits, r } = inCart(show, area), sure = hits.filter(([, s]) => s.sure), [buy, ...fee] = r.head.split(', ');
+  const low = r.total > wonOf(fee.join()) ? [buy, fee.join(', ')] : ['AI가 추천한 장난감', many+'가지가 있습니다'];
+  return sure.length ? { low, lines:sample.lines, tags:sure.map(([x, s]) => ({ item:x.key ? show.cases.find(c => c.key === x.key)?.name ?? x.name : x.name, hit:x, name:s.name, note:s.note })) } : undefined;
+}
 function cart(show, area, towns) {
-  const names = tableOf(show), { w, h, lines } = sample, found = findInLines(lines, names).map(x => [x, slip(x, names, area.slug)]), hits = found.filter(([, s]) => s), r = sum(hits.map(([x]) => x), names, area.slug);
+  const { names, found, hits, r } = inCart(show, area), { w, h, lines } = sample;
   // 표의 크기는 휴대폰에서 그릴 때의 크기로 어림합니다.
   const taken = [], put = (x, s) => { const wide = s.name.length*29+70, y = spot(x, lines, taken, w, Math.min(wide, w*.54), wide > w*.54 ? 152 : 112); taken.push(y); return y; };
   const rows = picks(found.map(([x]) => x), names, area.slug);
@@ -265,7 +276,7 @@ ${answersWall(show.fact)}
     desc:path === '/' ? `장바구니를 캡처해 넣으면 동네 장난감도서관에서 빌릴 수 있는 것에 노란 표를 붙여 줍니다. AI가 추천한 보드게임과 사운드북 ${show.cases.length}가지는 미리 찾아 두었습니다.` :
       `AI가 추천한 보드게임과 사운드북 가운데 ${area.name} 장난감도서관 목록에 있는 ${mine.length}가지와 빌리는 조건, 전화번호입니다.`,
     header:opening(show), footer:footer(site, show, [...show.totals, ...show.looked].filter(t => t.area === area.slug)), body, week:show.week, question:show.asked[1].text,
-    share:{ item:'AI가 추천한 장난감', ...(path === '/' ? { town:'동네 장난감도서관', count:show.cases.length } : { town:area.name, count:mine.length }), kind:'가지' } });
+    share:{ item:'AI가 추천한 장난감', ...(path === '/' ? { town:'동네 장난감도서관', count:show.cases.length } : { town:area.name, count:mine.length }), kind:'가지', cart:cartShare(show, area, mine.length) } });
 }
 
 const row = (k, v) => v ? `<div><dt>${k}</dt> <dd>${v}</dd></div>` : '';

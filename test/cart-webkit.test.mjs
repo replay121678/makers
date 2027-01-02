@@ -34,6 +34,15 @@ test('첫 화면에서 보기 장바구니를 읽으면 표가 붙고, 동네를
   assert.match(await run("document.querySelector('.result').textContent"), /글자를 읽고 있습니다/, '읽는 동안에도 무엇을 하는지 보입니다');
   await until(read);
   assert.deepEqual(await now(), before, '브라우저에서 읽은 결과가 미리 붙여 둔 것과 같습니다');
+  // 저장하는 그림에는 결과와 표, 누리집 주소가 함께 들어가고 표끼리 겹치지 않습니다.
+  await run("(()=>{const fill=CanvasRenderingContext2D.prototype.fillText;window.drawn=[];CanvasRenderingContext2D.prototype.fillText=function(t,x,y){drawn.push([t,Math.round(y)]);return fill.apply(this,arguments)};HTMLAnchorElement.prototype.click=function(){window.saved=this.download};document.querySelector('.save').click();return true})()");
+  await until("window.saved");
+  const drawn = await run('drawn'), notes = drawn.filter(([t]) => t.startsWith('목록에') || t.startsWith('다른 판')).map(([, y]) => y);
+  assert.equal(await run('saved'), '빌릴 수 있는 장바구니.jpg');
+  assert.equal(drawn[0][0], before.head);
+  assert.equal(drawn[1][0], '사기 전에 빌리기  '+url.slice(7, -1));
+  assert.equal(notes.length, before.slips.length);
+  assert.ok(notes.every((y, i) => !i || y-notes[i-1] >= 100), notes.join(' '));
   // 캡처를 넣은 뒤에 동네를 바꾸면 쪽을 옮기지 않고 그 동네의 표로 바꿉니다.
   await pick('무안군');
   const muan = await now();

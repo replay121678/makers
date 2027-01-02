@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { find, findInLines, said, slip, spot, sum } from '../site/match.js';
+import { wonOf } from '../src/toy-pages.mjs';
 
 // 이름표의 모양은 누리집의 names.json과 같습니다.
 const names = {
@@ -76,4 +77,8 @@ test('보기 장바구니의 줄마다 글자의 자리가 있고 값이 다섯 
   const { lines, w, h } = JSON.parse(await readFile('site/cart-sample.json', 'utf8'));
   assert.ok(w && h && lines.every(l => l.at.length === [...l.text].length && l.box[2] <= w && l.box[3] <= h), '줄마다 글자의 자리가 있습니다');
   assert.ok(lines.filter(l => /\d,\d{3}원/.test(l.text)).length > 4);
+});
+
+test('링크를 보낼 때 보이는 그림에도 그 동네의 표가 붙고, 한 해 내는 돈이 사는 값보다 적을 때만 값을 적습니다', () => {
+  assert.deepEqual(['연회비 2만 원', '연회비 1만 5천 원', '가입비 1만 원, 장난감 하나에 500원', '무료', '물건값의 1~3%'].map(wonOf), [20000, 15000, 10000, 0, 0]);
 });
